@@ -92,3 +92,63 @@ export function normalizeCabinet(row: any): Cabinet {
     primary_color: row.primary_color ?? "#0284C7",
   };
 }
+import { MEDICAL_SPECIALTIES } from "./constants";
+
+export const specialties = MEDICAL_SPECIALTIES;
+
+export function day(offset = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().slice(0, 10);
+}
+
+export function labelDate(isoDate: string): string {
+  try {
+    return new Date(`${isoDate}T12:00:00`).toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  } catch {
+    return isoDate;
+  }
+}
+
+export function blankPatient(cabinetId = ""): Patient {
+  return {
+    id: crypto.randomUUID(),
+    cabinet_id: cabinetId,
+    name: "",
+    phone: "",
+    insurance: "CNSS",
+    cin: "",
+    allergies: "",
+    history: "",
+    notes: "",
+    sessions: 0,
+    package_total: 10,
+    teeth: {},
+    prescription: "",
+  };
+}
+
+export const demoCabinet: Cabinet = {
+  id: "demo-cab",
+  slug: "dr-amine-bennani",
+  name: "Cabinet Dr. Amine Bennani",
+  specialty: "Dentiste / Chirurgien-Dentiste",
+  city: "Casablanca",
+  address: "Boulevard d'Anfa, Casablanca",
+  phone: "+212 5 22 48 12 34",
+  fee: 250,
+  show_fee: true,
+  control_is_free: true,
+  control_fee: 100,
+  primary_color: "#0284C7",
+  subscription_status: "active",
+  subscription_end_date: "2027-12-31",
+};
+
+export const demoPatients: Patient[] = [];
+export const demoAppointments: Appointment[] = [];
