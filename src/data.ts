@@ -152,3 +152,55 @@ export const demoCabinet: Cabinet = {
 
 export const demoPatients: Patient[] = [];
 export const demoAppointments: Appointment[] = [];
+export function id(): string {
+  return crypto.randomUUID();
+}
+
+export const insurances = ["CNSS", "CNOPS", "Assurance Privée", "FAR", "Aucune"];
+
+export const reasons = ["Consultation", "Contrôle"];
+
+export const payments: Record<Payment, string> = {
+  unpaid: "Non payé",
+  paid_cash: "Espèces",
+  paid_card: "Carte bancaire",
+  paid_cheque: "Chèque",
+  paid_mutuelle: "Mutuelle / Tiers payant",
+};
+
+export const statuses: Record<Status, string> = {
+  confirmed: "Confirmé",
+  waiting: "En salle d'attente",
+  in_consultation: "En consultation",
+  completed: "Terminé",
+  no_show: "Absent",
+  cancelled: "Annulé",
+};
+
+export function money(amount: number): string {
+  return `${Number(amount || 0).toLocaleString("fr-FR")} MAD`;
+}
+
+export function shiftDay(isoDate: string, delta: number): string {
+  const d = new Date(`${isoDate}T12:00:00`);
+  d.setDate(d.getDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+export function telephone(raw: string): string {
+  return (raw || "").trim();
+}
+
+export function cabinetTelephone(raw: string): string {
+  return (raw || "").trim();
+}
+
+export function validCabinetTelephone(raw: string): boolean {
+  const digits = (raw || "").replace(/\D/g, "");
+  return digits.length >= 9;
+}
+
+export function whatsapp(phone: string, text: string): string {
+  const clean = (phone || "").replace(/\s+/g, "").replace(/^0/, "212").replace(/^\+/, "");
+  return `https://wa.me{clean}?text=${encodeURIComponent(text)}`;
+}
