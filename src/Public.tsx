@@ -121,6 +121,166 @@ export function Public({ slug, navigate }: Props) {
     }
     setTicketNumber(Number(data ?? 1));
   }
+    if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-500">
+        Chargement de la page du cabinet...
+      </div>
+    );
+  }
+
+  if (!cabinet) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 text-center">
+        <p className="text-lg font-semibold text-slate-800 mb-2">Impossible de charger ce cabinet pour le moment.</p>
+        {errorText && <p className="text-xs text-slate-500 mb-4">{errorText}</p>}
+        <button
+          onClick={() => navigate("/trouver-un-medecin")}
+          className="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-medium cursor-pointer"
+        >
+          Retour à l'annuaire des médecins
+        </button>
+      </div>
+    );
+  }
+
+  const accent = cabinet.primary_color || "#0284C7";
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
+      <header className="bg-white border-b border-slate-200">
+        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">
+          <button
+            onClick={() => navigate("/trouver-un-medecin")}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Annuaire
+          </button>
+          <span className="text-xs font-semibold text-slate-400">Prise de rendez-vous en ligne</span>
+          <button onClick={() => navigate("/")} className="text-xs font-bold text-sky-700 cursor-pointer">
+            MediFlow
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 pt-6 space-y-6">
+        <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+            <div>
+              <span
+                style={{ backgroundColor: `${accent}15`, color: accent }}
+                className="inline-block px-3 py-1 rounded-full text-xs font-semibold mb-2"
+              >
+                {cabinet.specialty}
+              </span>
+              <h1 className="text-2xl font-bold text-slate-900">{cabinet.name}</h1>
+
+              <div className="mt-3 space-y-1.5 text-sm text-slate-600">
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span>
+                    {cabinet.city}
+                    {cabinet.address ? ` — ${cabinet.address}` : ""}
+                  </span>
+                  {cabinet.maps_url && (
+                    <a
+                      href={cabinet.maps_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-medium text-sky-600 hover:underline inline-flex items-center gap-0.5"
+                    >
+                      Google Maps <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+
+                {cabinet.phone && (
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+                      <Phone className="w-4 h-4 text-slate-400" />
+                      {cabinet.phone}
+                    </span>
+                    <a
+                      href={`tel:${cabinet.phone.replace(/\s+/g, "")}`}
+                      style={{ borderColor: `${accent}40`, color: accent }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-semibold hover:bg-slate-50 transition"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      Appeler le secrétariat
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {cabinet.show_fee && cabinet.fee > 0 && (
+              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3 text-right shrink-0">
+                <div className="text-xl font-bold text-slate-900">{cabinet.fee} MAD</div>
+                <div className="text-xs text-slate-500">Consultation</div>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-slate-700 font-medium">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              Salle d'attente en direct :
+              <span className="font-bold text-slate-900">
+                {currentTicket > 0 ? `Ticket n°${currentTicket} en consultation` : "Cabinet ouvert"}
+              </span>
+            </div>
+            <div className="inline-flex items-center gap-1.5 text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full">
+              <Users className="w-3.5 h-3.5" />
+              {waitingCount} {waitingCount > 1 ? "patients en attente" : "patient en attente"}
+            </div>
+          </div>
+        </section>
+
+        {ticketNumber !== null ? (
+          <section className="bg-white rounded-2xl border border-emerald-200 p-8 text-center shadow-xs">
+            <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <h2 className="text-2xl font-bold text-slate-900">Rendez-vous confirmé !</h2>
+            <p className="text-slate-600 text-sm mt-1">
+              Votre passage est enregistré chez <strong>{cabinet.name}</strong>.
+            </p>
+
+            <div className="max-w-sm mx-auto my-6 bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-2 text-sm">
+              <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold">Votre ticket</div>
+              <div style={{ color: accent }} className="text-4xl font-extrabold">
+                n° {ticketNumber}
+              </div>
+              <div className="pt-2 border-t border-slate-200/70 text-slate-700 font-medium">
+                {reason} — {date} à {selectedTime}
+              </div>
+              <div className="text-xs text-slate-500">Patient : {patientName}</div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              {cabinet.phone && (
+                <button
+                  onClick={openWhatsAppConfirmation}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Envoyer ma confirmation sur WhatsApp
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  setTicketNumber(null);
+                  setSelectedTime("");
+                }}
+                className="w-full sm:w-auto px-5 py-3 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Prendre un autre rendez-vous
+              </button>
+            </div>
+          </section>
+        ) : (
+
 
   function openWhatsAppConfirmation() {
     if (!cabinet || ticketNumber === null) return;
