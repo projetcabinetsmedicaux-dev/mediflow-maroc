@@ -1,6 +1,14 @@
 import React, { useState } from "react";
 import { Search, MapPin, Stethoscope } from "lucide-react";
 import { MOROCCAN_CITIES, MEDICAL_SPECIALTIES } from "./constants";
+export function directoryPath(params?: { city?: string; specialty?: string; query?: string }): string {
+  const sp = new URLSearchParams();
+  if (params?.city) sp.set("city", params.city);
+  if (params?.specialty) sp.set("specialty", params.specialty);
+  if (params?.query) sp.set("q", params.query);
+  const qs = sp.toString();
+  return qs ? `/trouver-un-medecin?${qs}` : "/trouver-un-medecin";
+}
 
 type Props = {
   initialCity?: string;
