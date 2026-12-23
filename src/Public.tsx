@@ -223,7 +223,6 @@ export function Public({ slug, navigate }: Props) {
                   )}
                 </div>
               </div>
-            </div>
 
             {selectedTime && (
               <div className="pt-4 border-t border-slate-100 space-y-4">
