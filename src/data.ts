@@ -204,3 +204,11 @@ export function whatsapp(phone: string, text: string): string {
   const clean = (phone || "").replace(/\s+/g, "").replace(/^0/, "212").replace(/^\+/, "");
   return `https://wa.me{clean}?text=${encodeURIComponent(text)}`;
 }
+export const statusColors: Record<Status, string> = {
+  confirmed: "bg-sky-50 text-sky-700 border-sky-200",
+  waiting: "bg-amber-50 text-amber-800 border-amber-200",
+  in_consultation: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  completed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  no_show: "bg-rose-50 text-rose-700 border-rose-200",
+  cancelled: "bg-slate-100 text-slate-600 border-slate-200",
+};
