@@ -280,14 +280,6 @@ export function Public({ slug, navigate }: Props) {
             </div>
           </section>
         ) : (
-
-
-  function openWhatsAppConfirmation() {
-    if (!cabinet || ticketNumber === null) return;
-    const msg = `Bonjour, je confirme ma réservation chez ${cabinet.name} (${reason}) le ${date} à ${selectedTime}. Ticket n°${ticketNumber}. Patient : ${patientName}.`;
-    const cleanPhone = cabinet.phone.replace(/\s+/g, "").replace(/^0/, "212").replace(/^\+/, "");
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, "_blank");
-  }
           <form onSubmit={handleBook} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
             <div>
               <h2 className="text-base font-bold text-slate-900 mb-3">1. Quel est le motif de votre visite ?</h2>
