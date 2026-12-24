@@ -168,7 +168,7 @@ days:f.getAll('days').map(Number)}
     if(!value.days.length||((starts||ends)&&(starts>=ends||![starts,ends].every(t=>/^\d\d:(00|30)$/.test(t))))){errorMessage('Indiquez au moins un jour. Renseignez les deux horaires à la demi-heure ou laissez-les vides.');return}
     setBusy(true)
     if(demo){d.setCabinet({...c,...value});const next=new URLSearchParams(query);next.delete('specialite');setQuery(next)}
-    else {const {error}=await db.from('cabinets').update(value).eq('id',c.id).select('id').single();if(error){errorMessage('Modification refusée ou URL déjà utilisée.');setBusy(false);return}await load()}
+    else {const {error}=await db.from('cabinets').update(value).eq('id',c.id).select('id').single();if(error){errorMessage(`Modification refusée : ${error.message}`);setBusy(false);return}await load()}
     setBusy(false);setNotice('Paramètres du cabinet enregistrés.')
   }
   async function saveCabinetPhone(e:FormEvent<HTMLFormElement>){
