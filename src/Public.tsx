@@ -121,6 +121,12 @@ export function Public({ slug, navigate }: Props) {
     }
     setTicketNumber(Number(data ?? 1));
   }
+      function openWhatsAppConfirmation() {
+    if (!cabinet || ticketNumber === null) return;
+    const msg = `Bonjour, je confirme ma réservation chez ${cabinet.name} (${reason}) le ${date} à ${selectedTime}. Ticket n°${ticketNumber}. Patient : ${patientName}.`;
+    const cleanPhone = cabinet.phone.replace(/\s+/g, "").replace(/^0/, "212").replace(/^\+/, "");
+    window.open(`https://wa.me{cleanPhone}?text=${encodeURIComponent(msg)}`, "_blank");
+  }
     if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-500">
