@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Plus, Building2, CheckCircle2, Ban, ExternalLink, LogOut, Phone, MapPin } from "lucide-react";
+import { Plus, Building2, CheckCircle2, Ban, ExternalLink, LogOut, Phone, MapPin, Trash2, MessageCircle, CreditCard } from "lucide-react";
 import { supabase } from "./db";
 import { Cabinet, normalizeCabinet } from "./data";
 import { provisionCabinet } from "./provision";
@@ -8,18 +8,20 @@ import { MOROCCAN_CITIES, MEDICAL_SPECIALTIES } from "./constants";
 type Props = { navigate: (to: string) => void };
 
 export function Admin({ navigate }: Props) {
-  const [cabinets, setCabinets] = useState<Cabinet[]>([]);
+  const [cabinets, setCabinets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [openModal, setOpenModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [lastCreated, setLastCreated] = useState<{ name: string; phone: string; email: string; password: string; slug: string } | null>(null);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [city, setCity] = useState("Casablanca");
   const [specialty, setSpecialty] = useState("Médecine Générale");
   const [phone, setPhone] = useState("+212 6 ");
+  const [subPrice, setSubPrice] = useState("300");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [endDate, setEndDate] = useState(() => {
@@ -31,7 +33,7 @@ export function Admin({ navigate }: Props) {
   async function loadCabinets() {
     setLoading(true);
     const { data } = await supabase.from("cabinets").select("*").order("created_at", { ascending: false });
-    if (data) setCabinets(data.map(normalizeCabinet));
+    if (data) setCabinets(data.map((r) => ({ ...normalizeCabinet(r), subscription_price: Number(r.subscription_price ?? 300), last_payment_date: r.last_payment_date })));
     setLoading(false);
   }
 
@@ -39,14 +41,14 @@ export function Admin({ navigate }: Props) {
 
   function handleNameChange(val: string) {
     setName(val);
-    setSlug(
-      val
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-    );
+    setSlug(val.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+  }
+
+  function sendWhatsAppCredentials(cabName: string, cabPhone: string, cabEmail: string, cabPass: string, cabSlug: string) {
+    const appUrl = window.location.origin;
+    const msg = `Bonjour ${cabName},\n\nVotre espace MediFlow Maroc est prêt !\n\n🔗 Connexion Médecin : ${appUrl}/connexion\n📧 Email : ${cabEmail}\n🔑 Mot de passe : ${cabPass}\n\n🌐 Lien de réservation patients : ${appUrl}/c/${cabSlug}\n\nÀ votre disposition pour la mise en route.`;
+    const clean = (cabPhone || "").replace(/\s+/g, "").replace(/^0/, "212").replace(/^\+/, "");
+    window.open(`https://wa.me/${clean}?text=${encodeURIComponent(msg)}`, "_blank");
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -56,12 +58,11 @@ export function Admin({ navigate }: Props) {
     setSuccessMsg("");
     try {
       await provisionCabinet({ name, slug, city, specialty, phone, subscription_end_date: endDate, email, password });
+      await supabase.from("cabinets").update({ subscription_price: Number(subPrice || 300), last_payment_date: new Date().toISOString().slice(0, 10) }).eq("slug", slug);
+      setLastCreated({ name, phone, email, password, slug });
       setSuccessMsg(`Cabinet "${name}" créé avec succès !`);
       setOpenModal(false);
-      setName("");
-      setSlug("");
-      setEmail("");
-      setPassword("");
+      setName(""); setSlug(""); setEmail(""); setPassword("");
       await loadCabinets();
     } catch (err: any) {
       setErrorMsg(err?.message || "Erreur lors de la création.");
@@ -70,11 +71,44 @@ export function Admin({ navigate }: Props) {
     }
   }
 
+  async function renewSubscription(cab: any) {
+    const base = cab.subscription_end_date && cab.subscription_end_date > new Date().toISOString().slice(0, 10)
+      ? new Date(`${cab.subscription_end_date}T12:00:00`)
+      : new Date();
+    base.setDate(base.getDate() + 30);
+    const nextEnd = base.toISOString().slice(0, 10);
+    await supabase.from("cabinets").update({
+      subscription_status: "active",
+      subscription_end_date: nextEnd,
+      last_payment_date: new Date().toISOString().slice(0, 10),
+    }).eq("id", cab.id);
+    setSuccessMsg(`Abonnement de "${cab.name}" prolongé jusqu'au ${nextEnd} (+${cab.subscription_price} MAD).`);
+    await loadCabinets();
+  }
+
   async function toggleStatus(cab: Cabinet) {
     const next = cab.subscription_status === "suspended" ? "active" : "suspended";
     await supabase.from("cabinets").update({ subscription_status: next }).eq("id", cab.id);
     await loadCabinets();
   }
+
+  async function deleteCabinet(cab: Cabinet) {
+    if (!window.confirm(`Supprimer définitivement "${cab.name}" ainsi que ses rendez-vous et patients ?`)) return;
+    await supabase.from("appointments").delete().eq("cabinet_id", cab.id);
+    await supabase.from("patients").delete().eq("cabinet_id", cab.id);
+    await supabase.from("profiles").update({ cabinet_id: null }).eq("cabinet_id", cab.id);
+    const { error } = await supabase.from("cabinets").delete().eq("id", cab.id);
+    if (error) {
+      setErrorMsg(`Erreur suppression : ${error.message}`);
+    } else {
+      setSuccessMsg(`Cabinet "${cab.name}" supprimé.`);
+      await loadCabinets();
+    }
+  }
+  const monthlyRevenue = cabinets
+    .filter((c) => c.subscription_status !== "suspended")
+    .reduce((sum, c) => sum + Number(c.subscription_price ?? 300), 0);
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="bg-white border-b border-slate-200">
@@ -106,7 +140,10 @@ export function Admin({ navigate }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold">Gestion des Cabinets Clients</h1>
-            <p className="text-sm text-slate-600">Créez et gérez les licences des médecins abonnés.</p>
+            <p className="text-sm text-slate-600">
+              {cabinets.length} cabinet(s) • Revenu mensuel estimé :{" "}
+              <strong className="text-emerald-700">{monthlyRevenue.toLocaleString("fr-FR")} MAD / mois</strong>
+            </p>
           </div>
           <button
             onClick={() => {
@@ -119,7 +156,29 @@ export function Admin({ navigate }: Props) {
           </button>
         </div>
 
-        {successMsg && (
+        {lastCreated && (
+          <div className="mb-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm text-emerald-900">
+              <strong>{lastCreated.name}</strong> est prêt ({lastCreated.email}). Envoyez ses identifiants en 1 clic :
+            </div>
+            <button
+              onClick={() =>
+                sendWhatsAppCredentials(
+                  lastCreated.name,
+                  lastCreated.phone,
+                  lastCreated.email,
+                  lastCreated.password,
+                  lastCreated.slug
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4" /> Envoyer les accès par WhatsApp
+            </button>
+          </div>
+        )}
+
+        {successMsg && !lastCreated && (
           <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
             {successMsg}
           </div>
@@ -134,7 +193,7 @@ export function Admin({ navigate }: Props) {
                 <tr>
                   <th className="py-3 px-4 font-semibold">Cabinet / Médecin</th>
                   <th className="py-3 px-4 font-semibold">Spécialité & Ville</th>
-                  <th className="py-3 px-4 font-semibold">Téléphone</th>
+                  <th className="py-3 px-4 font-semibold">Abonnement</th>
                   <th className="py-3 px-4 font-semibold">Statut</th>
                   <th className="py-3 px-4 font-semibold text-right">Actions</th>
                 </tr>
@@ -146,7 +205,10 @@ export function Admin({ navigate }: Props) {
                       <div className="font-semibold flex items-center gap-2">
                         <Building2 className="w-4 h-4 text-sky-600" /> {cab.name}
                       </div>
-                      <div className="text-xs text-slate-500">/c/{cab.slug}</div>
+                      <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                        <span>/c/{cab.slug}</span>
+                        <span>• {cab.phone}</span>
+                      </div>
                     </td>
                     <td className="py-3 px-4">
                       <div>{cab.specialty}</div>
@@ -155,9 +217,10 @@ export function Admin({ navigate }: Props) {
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center gap-1">
-                        <Phone className="w-3.5 h-3.5 text-slate-400" /> {cab.phone}
-                      </span>
+                      <div className="font-semibold text-slate-900">{cab.subscription_price} MAD/mois</div>
+                      {cab.last_payment_date && (
+                        <div className="text-[11px] text-slate-500">Payé le {cab.last_payment_date}</div>
+                      )}
                     </td>
                     <td className="py-3 px-4">
                       {cab.subscription_status === "suspended" ? (
@@ -166,23 +229,39 @@ export function Admin({ navigate }: Props) {
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-700">
-                          <CheckCircle2 className="w-3 h-3" /> Actif ({cab.subscription_end_date})
+                          <CheckCircle2 className="w-3 h-3" /> Jusqu'au {cab.subscription_end_date}
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-right space-x-2">
-                      <button
-                        onClick={() => navigate(`/c/${cab.slug}`)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium hover:bg-slate-100 cursor-pointer"
-                      >
-                        Page publique <ExternalLink className="w-3 h-3" />
-                      </button>
-                      <button
-                        onClick={() => toggleStatus(cab)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 cursor-pointer"
-                      >
-                        {cab.subscription_status === "suspended" ? "Réactiver" : "Suspendre"}
-                      </button>
+                    <td className="py-3 px-4 text-right">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => renewSubscription(cab)}
+                          title="Encaisser et prolonger de 30 jours"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold cursor-pointer"
+                        >
+                          <CreditCard className="w-3.5 h-3.5" /> +30j
+                        </button>
+                        <button
+                          onClick={() => navigate(`/c/${cab.slug}`)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium hover:bg-slate-100 cursor-pointer"
+                        >
+                          Voir <ExternalLink className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => toggleStatus(cab)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                        >
+                          {cab.subscription_status === "suspended" ? "Activer" : "Suspendre"}
+                        </button>
+                        <button
+                          onClick={() => deleteCabinet(cab)}
+                          title="Supprimer ce cabinet"
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -243,13 +322,30 @@ export function Admin({ navigate }: Props) {
                   ))}
                 </select>
               </div>
-              <input
-                type="date"
-                required
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Abonnement (MAD/mois)</label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={subPrice}
+                    onChange={(e) => setSubPrice(e.target.value)}
+                    placeholder="300"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Fin d'essai / période</label>
+                  <input
+                    type="date"
+                    required
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                 <input
                   type="email"
