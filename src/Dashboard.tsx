@@ -57,10 +57,16 @@ function Workspace({demo,cabinetId,role}:{demo:boolean;cabinetId:string;role?:st
     if(!cabinet){setNotice('Le cabinet est inaccessible, suspendu ou expiré.');setRemote({cabinet:null,patients:[],appointments:[],audit:[]});return}
     setDataError(p.error||a.error||l.error?'Certains dossiers ou rendez-vous n’ont pas pu être chargés.':'')
     const statusToNum: Record<string, number> = { confirmed: 0, waiting: 1, in_consultation: 2, completed: 3, no_show: 4, cancelled: 4 };
+const payToFr: Record<string, string> = {
+  paid_cash: 'Espèces',
+  paid_card: 'Carte bancaire',
+  paid_cheque: 'Chèque',
+  paid_mutuelle: 'Mutuelle / Tiers payant',
+};
 const normAppts = (a.data ?? []).map((row: any) => ({
   ...row,
   status: typeof row.status === 'number' ? row.status : (statusToNum[String(row.status)] ?? 0),
-  payment: row.payment ?? (row.payment_status && row.payment_status !== 'unpaid' ? row.payment_status : null),
+  payment: row.payment ?? (row.payment_status && row.payment_status !== 'unpaid' ? (payToFr[row.payment_status] ?? row.payment_status) : null),
   ticket: row.ticket ?? row.queue_number ?? 1,
   amount: Number(row.amount ?? row.price ?? 0),
 }));
@@ -88,7 +94,16 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
       const dbValues: any = { ...values };
       if (typeof values.status === 'number') dbValues.status = numToStatus[values.status] ?? 'confirmed';
       if ('payment' in values) {
-        dbValues.payment_status = values.payment ? 'paid_cash' : 'unpaid';
+              if ('payment' in values) {
+        const frToPay: Record<string, string> = {
+          'Espèces': 'paid_cash',
+          'Carte bancaire': 'paid_card',
+          'Chèque': 'paid_cheque',
+          'Mutuelle / Tiers payant': 'paid_mutuelle',
+        };
+        dbValues.payment_status = values.payment ? (frToPay[String(values.payment)] ?? 'paid_cash') : 'unpaid';
+        delete dbValues.payment;
+      }
         delete dbValues.payment;
       }
       if ('amount' in values) dbValues.price = values.amount;
