@@ -56,7 +56,15 @@ function Workspace({demo,cabinetId,role}:{demo:boolean;cabinetId:string;role?:st
     const cabinet=c.data&&toPublicCabinet(c.data,c.data.slug)
     if(!cabinet){setNotice('Le cabinet est inaccessible, suspendu ou expiré.');setRemote({cabinet:null,patients:[],appointments:[],audit:[]});return}
     setDataError(p.error||a.error||l.error?'Certains dossiers ou rendez-vous n’ont pas pu être chargés.':'')
-    setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appointments:a.error?previous.appointments:a.data??[],audit:l.error?previous.audit:l.data??[]}))
+    const statusToNum: Record<string, number> = { confirmed: 0, waiting: 1, in_consultation: 2, completed: 3, no_show: 4, cancelled: 4 };
+const normAppts = (a.data ?? []).map((row: any) => ({
+  ...row,
+  status: typeof row.status === 'number' ? row.status : (statusToNum[String(row.status)] ?? 0),
+  payment: row.payment ?? (row.payment_status && row.payment_status !== 'unpaid' ? row.payment_status : null),
+  ticket: row.ticket ?? row.queue_number ?? 1,
+  amount: Number(row.amount ?? row.price ?? 0),
+}));
+setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appointments:a.error?previous.appointments:normAppts,audit:l.error?previous.audit:l.data??[]}))
   },[demo,cabinetId,today,weekStart,weekEnd,cashDate,role])
   useEffect(()=>{
     if(demo)return
@@ -72,10 +80,22 @@ function Workspace({demo,cabinetId,role}:{demo:boolean;cabinetId:string;role?:st
   const total=(list:Appointment[])=>list.reduce((sum,a)=>sum+(a.payment&&a.status===3?a.amount:0),0)
   const lookup=(pid:string|null)=>patients.find(p=>p.id===pid)
   const errorMessage=(message:string)=>setNotice(message)
-  async function updateAppointment(a:Appointment,values:Partial<Appointment>){
+   async function updateAppointment(a:Appointment,values:Partial<Appointment>){
     if(busy)return false;setBusy(true);setNotice('')
     if(demo)d.setAppointments(list=>list.map(item=>item.id===a.id?{...item,...values}:item))
-    else{const {error}=await db.from('appointments').update(values).eq('id',a.id).eq('cabinet_id',cabinetId).select('id').single();if(error){errorMessage('Mise à jour impossible. Réessayez.');setBusy(false);return false}await load()}
+    else{
+      const numToStatus = ['confirmed', 'waiting', 'in_consultation', 'completed', 'no_show'];
+      const dbValues: any = { ...values };
+      if (typeof values.status === 'number') dbValues.status = numToStatus[values.status] ?? 'confirmed';
+      if ('payment' in values) {
+        dbValues.payment_status = values.payment ? 'paid_cash' : 'unpaid';
+        delete dbValues.payment;
+      }
+      if ('amount' in values) dbValues.price = values.amount;
+      const {error}=await db.from('appointments').update(dbValues).eq('id',a.id).eq('cabinet_id',cabinetId).select('id').single();
+      if(error){errorMessage('Mise à jour impossible. Réessayez.');setBusy(false);return false}
+      await load()
+    }
     setBusy(false);return true
   }
   async function addAppointment(e:FormEvent<HTMLFormElement>){
