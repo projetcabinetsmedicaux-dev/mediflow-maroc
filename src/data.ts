@@ -160,22 +160,20 @@ export const insurances = ["CNSS", "CNOPS", "Assurance Privée", "FAR", "Aucune"
 
 export const reasons = ["Consultation", "Contrôle"];
 
-export const payments: Record<Payment, string> = {
-  unpaid: "Non payé",
-  paid_cash: "Espèces",
-  paid_card: "Carte bancaire",
-  paid_cheque: "Chèque",
-  paid_mutuelle: "Mutuelle / Tiers payant",
-};
+export const payments = [
+  "Espèces",
+  "Carte bancaire",
+  "Chèque",
+  "Mutuelle / Tiers payant",
+];
 
-export const statuses: Record<Status, string> = {
-  confirmed: "Confirmé",
-  waiting: "En salle d'attente",
-  in_consultation: "En consultation",
-  completed: "Terminé",
-  no_show: "Absent",
-  cancelled: "Annulé",
-};
+export const statuses = [
+  "Confirmé",
+  "En salle d'attente",
+  "En consultation",
+  "Terminé",
+  "Absent",
+];
 
 export function money(amount: number): string {
   return `${Number(amount || 0).toLocaleString("fr-FR")} MAD`;
