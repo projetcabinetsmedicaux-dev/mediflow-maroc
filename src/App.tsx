@@ -97,9 +97,30 @@ const AuthLayout = lazy(async () => {
   const { AuthProvider, useAuth } = await import('./session')
   function AccountNavigation() {
     const { session } = useAuth()
+    const [isSuperAdmin, setIsSuperAdmin] = useState(false)
+
+    useEffect(() => {
+      let live = true
+      if (!session?.user?.id) {
+        setIsSuperAdmin(false)
+        return
+      }
+      supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', session.user.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (live) setIsSuperAdmin(data?.role === 'super_admin')
+        })
+      return () => {
+        live = false
+      }
+    }, [session?.user?.id])
+
     return (
       <>
-        {session && (
+        {session && isSuperAdmin && (
           <nav aria-label="Navigation du compte" className="border-b border-line bg-white">
             <div className="mx-auto flex max-w-[1450px] justify-end px-5 py-2">
               <Link className={secondary} to="/super-admin">Accéder au Panneau Super-Admin</Link>
