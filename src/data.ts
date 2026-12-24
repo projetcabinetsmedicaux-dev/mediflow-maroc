@@ -158,7 +158,9 @@ export function id(): string {
 
 export const insurances = ["CNSS", "CNOPS", "Assurance Privée", "FAR", "Aucune"];
 
-export const reasons = ["Consultation", "Contrôle"];
+export function reasons(_c?: any): string[] {
+  return ["Consultation", "Contrôle"];
+}
 
 export const payments = [
   "Espèces",
