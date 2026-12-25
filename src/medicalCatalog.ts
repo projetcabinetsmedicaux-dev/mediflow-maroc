@@ -511,7 +511,7 @@ export const ANALYSES_BIOLOGIQUES_MAROC = [
 "B440 - Autres vitamines (K-A-E) chacune",
 "B441 - Zinc dans le sperme",
 "B442 - Osmolarité sang (Si Prescription isolée)",
-"B443 - Osmolarité "urine " (Si Prescription isolée)",
+"B443 - Osmolarité urinaire (Si Prescription isolée)",
 "B444 - Alpha 2 macroglobuline-par immunomarquage",
 "B445 - Acide lactique",
 "B446 - Débit de Filtration Glomérulaire-DFG",
