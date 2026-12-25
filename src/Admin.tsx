@@ -94,7 +94,7 @@ function startEdit(cab: any) {
     window.open(`https://wa.me/${clean}?text=${encodeURIComponent(msg)}`, "_blank");
   }
 
-    async function handleCreate(e: React.FormEvent) {
+      async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setErrorMsg("");
@@ -126,20 +126,36 @@ function startEdit(cab: any) {
         email,
         password,
       });
-      await supabase
+
+      const { data: createdRow } = await supabase
         .from("cabinets")
-        .update({
-          subscription_price: Number(subPrice || 300),
-          last_payment_date: new Date().toISOString().slice(0, 10),
-        })
-        .eq("slug", finalSlug);
+        .select("id")
+        .eq("name", finalName)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (createdRow?.id) {
+        await supabase.rpc("admin_update_cabinet", {
+          p_id: createdRow.id,
+          p_name: finalName,
+          p_slug: finalSlug,
+          p_city: city,
+          p_specialty: specialty,
+          p_phone: phone.trim(),
+          p_subscription_price: Number(subPrice || 300),
+          p_subscription_end_date: endDate || null,
+          p_subscription_status: "active",
+        });
+      }
+
       setLastCreated({ name: finalName, phone, email, password, slug: finalSlug });
       setSuccessMsg(`Cabinet "${finalName}" créé avec succès !`);
-      await supabase.from("cabinets").update({ subscription_price: Number(subPrice || 300), last_payment_date: new Date().toISOString().slice(0, 10) }).eq("slug", slug);
-      setLastCreated({ name, phone, email, password, slug });
-      setSuccessMsg(`Cabinet "${name}" créé avec succès !`);
       setOpenModal(false);
-      setName(""); setSlug(""); setEmail(""); setPassword("");
+      setName("");
+      setSlug("");
+      setEmail("");
+      setPassword("");
       await loadCabinets();
     } catch (err: any) {
       setErrorMsg(err?.message || "Erreur lors de la création.");
