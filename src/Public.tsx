@@ -93,7 +93,7 @@ export function Public({ slug, navigate }: Props) {
       const dayOfWeek = new Date(`${date}T12:00:00`).getDay();
       const openDays: number[] = Array.isArray((cabinet as any).days) && (cabinet as any).days.length
         ? (cabinet as any).days
-        :;
+        : [1, 2, 3, 4, 5];
 
       if (!openDays.includes(dayOfWeek)) {
         if (active) {
