@@ -5,7 +5,7 @@ import QRCode from 'qrcode'
 import { MOROCCAN_CITIES, MEDICAL_SPECIALTIES } from './constants'
 import { MEDICAL_CATALOG, POSOLOGIE_OPTIONS } from './medicalCatalog'
 import { printModernPrescription } from './printPrescription'
-import { blankPatient,cabinetTelephone,day,id,insurances,labelDate,money,payments,reasons,shiftDay,specialties,statuses,telephone,validCabinetTelephone,whatsapp,type Appointment,type Audit,type Cabinet,type Patient } from './data'
+import { blankcontrol_fee: Number(f.get('control_fee') || 0),Patient,cabinetTelephone,day,id,insurances,labelDate,money,payments,reasons,shiftDay,specialties,statuses,telephone,validCabinetTelephone,whatsapp,type Appointment,type Audit,type Cabinet,type Patient } from './data'
 import { db } from './db'
 import { useDemo } from './demo'
 import { toPublicCabinet } from './publicCabinets'
@@ -187,6 +187,8 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
     const value={name:String(f.get('name')),slug:String(f.get('slug')),specialty:String(f.get('specialty')),city:String(f.get('city')),address:String(f.get('address')),languages:String(f.get('languages')),photo: photoData || c.photo || '',primary_color:String(f.get('color')),starts:starts||null,ends:ends||null,fee:Number(f.get('fee')),show_fee: f.get('show_fee') === 'on',
 control_is_free: f.get('control_is_free') === 'on',
 control_fee: Number(f.get('control_fee') || 0),
+consultation_duration: Number(f.get('consultation_duration') || 30),
+control_duration: Number(f.get('control_duration') || 15),
 header_notes: String(f.get('header_notes') ?? ''),
 days:f.getAll('days').map(Number)}
     if(!value.days.length||((starts||ends)&&(starts>=ends||![starts,ends].every(t=>/^\d\d:(00|30)$/.test(t))))){errorMessage('Indiquez au moins un jour. Renseignez les deux horaires à la demi-heure ou laissez-les vides.');return}
@@ -250,7 +252,24 @@ days:f.getAll('days').map(Number)}
       <Label name="Début des consultations"><input name="starts" type="time" step={1800} defaultValue={c.starts?.slice(0,5)} className={field}/></Label><Label name="Fin des consultations"><input name="ends" type="time" step={1800} defaultValue={c.ends?.slice(0,5)} className={field}/></Label>
       <p className="text-sm text-muted sm:col-span-2">Laissez les deux horaires vides pour proposer les créneaux par défaut de 09 h à 18 h.</p>
       <Label name="Tarif de consultation (MAD)"><input name="fee" type="number" min="0" max="100000" step="0.01" defaultValue={c.fee} required className={field}/></Label><Label name="Tarif du contrôle (MAD) — si payant"><input name="control_fee" type="number" min="0" max="100000" step="0.01" defaultValue={c.control_fee ?? 100} className={field}/></Label>
-<div className="sm:col-span-2"><Label name="En-tête d'impression / Cachet (INPE, diplômes, mention fiscale)"><textarea name="header_notes" rows={2} defaultValue={(c as any).header_notes ?? ''} placeholder="Ex: Docteur en Médecine • Lauréat Faculté de Casablanca • INPE : 123456789" className={field}/></Label></div>
+<Label name="Durée d'une consultation">
+  <select name="consultation_duration" defaultValue={(c as any).consultation_duration ?? 30} className={field}>
+    <option value="15">15 minutes</option>
+    <option value="20">20 minutes</option>
+    <option value="30">30 minutes</option>
+    <option value="45">45 minutes</option>
+    <option value="60">60 minutes (1 h)</option>
+  </select>
+</Label>
+<Label name="Durée d'un contrôle">
+  <select name="control_duration" defaultValue={(c as any).control_duration ?? 15} className={field}>
+    <option value="10">10 minutes</option>
+    <option value="15">15 minutes</option>
+    <option value="20">20 minutes</option>
+    <option value="30">30 minutes</option>
+  </select>
+</Label>
+      <div className="sm:col-span-2"><Label name="En-tête d'impression / Cachet (INPE, diplômes, mention fiscale)"><textarea name="header_notes" rows={2} defaultValue={(c as any).header_notes ?? ''} placeholder="Ex: Docteur en Médecine • Lauréat Faculté de Casablanca • INPE : 123456789" className={field}/></Label></div>
 <div className="sm:col-span-2 flex flex-wrap gap-6 pt-1">
   <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
     <input name="show_fee" type="checkbox" defaultChecked={c.show_fee !== false}/> Afficher les tarifs publiquement
