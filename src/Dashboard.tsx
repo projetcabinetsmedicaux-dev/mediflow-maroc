@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } 
 import { Link, Navigate, useSearchParams } from 'react-router'
 import QRCode from 'qrcode'
 import { MOROCCAN_CITIES, MEDICAL_SPECIALTIES } from './constants'
-import { MEDICAL_CATALOG } from './medicalCatalog'
+import { MEDICAL_CATALOG, POSOLOGIE_OPTIONS } from './medicalCatalog'
 import { printModernPrescription } from './printPrescription'
 import { blankPatient,cabinetTelephone,day,id,insurances,labelDate,money,payments,reasons,shiftDay,specialties,statuses,telephone,validCabinetTelephone,whatsapp,type Appointment,type Audit,type Cabinet,type Patient } from './data'
 import { db } from './db'
@@ -246,6 +246,7 @@ days:f.getAll('days').map(Number)}
 
 function PatientForm({editing,c,demo,canManage,busy,save,remove,notice,reportError}:{editing:Patient|null;c:Cabinet;demo:boolean;canManage:boolean;busy:boolean;save:(event:FormEvent<HTMLFormElement>)=>void;remove:()=>void;notice:string;reportError:(message:string)=>void}){
   const [teeth,setTeeth]=useState<number[]>([]),[documentText,setDocumentText]=useState(''),[visits,setVisits]=useState<Appointment[]>([]),[visitError,setVisitError]=useState(''), d=useDemo()
+    const [medName,setMedName]=useState(''),[medQty,setMedQty]=useState(POSOLOGIE_OPTIONS.quantites[1]),[medFreq,setMedFreq]=useState(POSOLOGIE_OPTIONS.frequences[2]),[medMeal,setMedMeal]=useState(POSOLOGIE_OPTIONS.repas[2]),[medDur,setMedDur]=useState(POSOLOGIE_OPTIONS.durees[1])
   useEffect(()=>{if(demo||!editing)return;let live=true;void db.from('appointments').select('*').eq('cabinet_id',c.id).eq('patient_id',editing.id).order('date',{ascending:false}).limit(100).then(({data,error})=>{if(live){setVisits(data??[]);setVisitError(error?'Historique indisponible.':'')}});return()=>{live=false}},[demo,editing,c.id])
   const dental=c.specialty.includes('Dentiste'),physio=c.specialty.includes('Kinésithérapeute'),history=demo?d.appointments.filter(a=>editing&&a.patient_id===editing.id):visits
   const teethNumbers=[18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28,48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38]
@@ -255,20 +256,38 @@ function PatientForm({editing,c,demo,canManage,busy,save,remove,notice,reportErr
     <Label name="CIN"><input className={field} name="cin" maxLength={25} defaultValue={editing?.cin}/></Label>
     <Label name="Mutuelle"><select className={field} name="insurance" defaultValue={editing?.insurance??'Aucune'}>{insurances.map(p=><option key={p}>{p}</option>)}</select></Label>
         {([['allergies','Allergies'],['history','Antécédents'],['notes','Notes du dossier']] as const).map(([key,title])=><div className="sm:col-span-2" key={key}><Label name={title}><textarea className={field} name={key} rows={2} maxLength={4000} defaultValue={editing?.[key]}/></Label></div>)}
-    {physio?<><Label name="Séances réalisées"><input name="sessions" className={field} type="number" min="0" max="1000" defaultValue={editing?.sessions??0} required/></Label><Label name="Total du forfait"><input name="total" className={field} type="number" min="1" max="1000" defaultValue={editing?.package_total??10} required/></Label></>:canManage&&editing&&<fieldset className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50/40 p-3.5 sm:col-span-2">
+    {physio?<><Label name="Séances réalisées"><input name="sessions" className={field} type="number" min="0" max="1000" defaultValue={editing?.sessions??0} required/></Label><Label name="Total du forfait"><input name="total" className={field} type="number" min="1" max="1000" defaultValue={editing?.package_total??10} required/></Label></>:canManage&&editing&&    {physio?<><Label name="Séances réalisées"><input name="sessions" className={field} type="number" min="0" max="1000" defaultValue={editing?.sessions??0} required/></Label><Label name="Total du forfait"><input name="total" className={field} type="number" min="1" max="1000" defaultValue={editing?.package_total??10} required/></Label></>:canManage&&editing&&<fieldset className="grid gap-3 rounded-xl border border-sky-200 bg-sky-50/40 p-3.5 sm:col-span-2">
       <legend className="px-1.5 text-sm font-extrabold text-sky-900">{dental?'Schéma dentaire, actes et devis':'Ordonnance & Prescriptions rapides'}</legend>
       {dental&&<div className="grid grid-cols-4 gap-1 sm:grid-cols-8">{teethNumbers.map(t=><button type="button" key={t} aria-pressed={teeth.includes(t)} className={`${teeth.includes(t)?primary:secondary} px-1`} onClick={()=>setTeeth(v=>v.includes(t)?v.filter(x=>x!==t):[...v,t])}>{t}</button>)}</div>}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <select aria-label="Ajouter un médicament" className={field} value="" onChange={e=>{if(e.target.value){const val=e.target.value;setDocumentText(prev=>prev?`${prev}\n${val}`:val)}}}>
-          <option value="">+ Médicament courant...</option>
+      <div className="grid gap-2 rounded-xl border border-sky-200/80 bg-white p-3">
+        <div className="text-xs font-extrabold uppercase tracking-wide text-sky-800">Prescription de médicament (Maroc)</div>
+        <select aria-label="Choisir un médicament" className={field} value={medName} onChange={e=>setMedName(e.target.value)}>
+          <option value="">1. Sélectionner un médicament...</option>
           {MEDICAL_CATALOG.medicaments.map(m=><option key={m} value={m}>{m}</option>)}
         </select>
-        <select aria-label="Ajouter une analyse" className={field} value="" onChange={e=>{if(e.target.value){const val=e.target.value;setDocumentText(prev=>prev?`${prev}\n[Bilan biologique] ${val}`:`[Bilan biologique] ${val}`)}}}>
-          <option value="">+ Analyse biologique...</option>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <select aria-label="Quantité par prise" className={field} value={medQty} onChange={e=>setMedQty(e.target.value)}>
+            {POSOLOGIE_OPTIONS.quantites.map(q=><option key={q} value={q}>{q}</option>)}
+          </select>
+          <select aria-label="Nombre de prises par jour" className={field} value={medFreq} onChange={e=>setMedFreq(e.target.value)}>
+            {POSOLOGIE_OPTIONS.frequences.map(fr=><option key={fr} value={fr}>{fr}</option>)}
+          </select>
+          <select aria-label="Avant ou après le repas" className={field} value={medMeal} onChange={e=>setMedMeal(e.target.value)}>
+            {POSOLOGIE_OPTIONS.repas.map(rp=><option key={rp} value={rp}>{rp}</option>)}
+          </select>
+          <select aria-label="Durée du traitement" className={field} value={medDur} onChange={e=>setMedDur(e.target.value)}>
+            {POSOLOGIE_OPTIONS.durees.map(du=><option key={du} value={du}>{du}</option>)}
+          </select>
+        </div>
+        <button type="button" disabled={!medName} className={primary} onClick={()=>{const line=`${medName} — ${medQty}, ${medFreq}, ${medMeal}, ${medDur}`;setDocumentText(prev=>prev?`${prev}\n${line}`:line);setMedName('')}}>+ Ajouter ce médicament à l’ordonnance</button>
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <select aria-label="Ajouter une analyse biologique" className={field} value="" onChange={e=>{if(e.target.value){const val=e.target.value;setDocumentText(prev=>prev?`${prev}\n[Analyse biologique] ${val}`:`[Analyse biologique] ${val}`)}}}>
+          <option value="">+ Analyse (B100–B591)...</option>
           {MEDICAL_CATALOG.analyses.map(a=><option key={a} value={a}>{a}</option>)}
         </select>
         <select aria-label="Ajouter une radio ou scanner" className={field} value="" onChange={e=>{if(e.target.value){const val=e.target.value;setDocumentText(prev=>prev?`${prev}\n[Imagerie] ${val}`:`[Imagerie] ${val}`)}}}>
-          <option value="">+ Radio / Écho / Scanner / IRM...</option>
+          <option value="">+ Radio / Scanner / IRM...</option>
           {MEDICAL_CATALOG.imagerie.map(r=><option key={r} value={r}>{r}</option>)}
         </select>
         <select aria-label="Ajouter un acte médical" className={field} value="" onChange={e=>{if(e.target.value){const val=e.target.value;setDocumentText(prev=>prev?`${prev}\n[Acte / Soin] ${val}`:`[Acte / Soin] ${val}`)}}}>
@@ -276,7 +295,7 @@ function PatientForm({editing,c,demo,canManage,busy,save,remove,notice,reportErr
           {MEDICAL_CATALOG.actes.map(act=><option key={act} value={act}>{act}</option>)}
         </select>
       </div>
-      <Label name={dental?'Actes, prescriptions et devis (MAD)':'Contenu de l’ordonnance (modifiable librement)'}><textarea className={`${field} bg-white`} rows={4} value={documentText} onChange={e=>setDocumentText(e.target.value)} placeholder="Sélectionnez dans les listes ci-dessus ou rédigez librement..."/></Label>
+      <Label name={dental?'Actes, prescriptions et devis (MAD)':'Contenu de l’ordonnance (modifiable librement)'}><textarea className={`${field} bg-white`} rows={4} value={documentText} onChange={e=>setDocumentText(e.target.value)} placeholder="Sélectionnez un médicament, une analyse ou un examen ci-dessus..."/></Label>
       <div className="flex flex-wrap gap-2">
         <button className={primary} type="button" disabled={!documentText.trim()} onClick={()=>{if(!printModernPrescription({title:dental?'Devis & Prescription Dentaire':'Ordonnance Médicale',cabinetName:c.name,specialty:c.specialty,address:c.address,city:c.city,phone:c.phone,headerNotes:(c as any).header_notes||'',accentColor:c.primary_color,dateLabel:labelDate(day()),patientName:editing.name,patientCin:editing.cin,patientInsurance:editing.insurance,teeth:dental?teeth:undefined,content:documentText}))reportError('Autorisez les fenêtres contextuelles pour imprimer.')}}>Imprimer l’ordonnance couleur</button>
         {documentText.trim()&&<button type="button" className={secondary} onClick={()=>setDocumentText('')}>Effacer</button>}
