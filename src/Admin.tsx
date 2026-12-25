@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Plus, Building2, CheckCircle2, Ban, ExternalLink, LogOut, Phone, MapPin, Trash2, MessageCircle, CreditCard, KeyRound } from "lucide-react";
 import { Plus, Building2, CheckCircle2, Ban, ExternalLink, LogOut, Phone, MapPin, Trash2, MessageCircle, CreditCard } from "lucide-react";
 import { supabase } from "./db";
 import { Cabinet, normalizeCabinet } from "./data";
@@ -91,6 +92,31 @@ export function Admin({ navigate }: Props) {
     await supabase.from("cabinets").update({ subscription_status: next }).eq("id", cab.id);
     await loadCabinets();
   }
+async function resetPassword(cab: Cabinet) {
+  const nextPass = window.prompt(`Nouveau mot de passe pour "${cab.name}" (6 caractères minimum) :`);
+  if (!nextPass) return;
+  if (nextPass.trim().length < 6) {
+    setErrorMsg("Le mot de passe doit contenir au moins 6 caractères.");
+    return;
+  }
+  setErrorMsg("");
+  const { data: userEmail, error } = await supabase.rpc("admin_reset_cabinet_password", {
+    p_cabinet_id: cab.id,
+    p_new_password: nextPass.trim(),
+  });
+  if (error) {
+    setErrorMsg(`Erreur : ${error.message}`);
+  } else {
+    setLastCreated({
+      name: cab.name,
+      phone: cab.phone,
+      email: String(userEmail || ""),
+      password: nextPass.trim(),
+      slug: cab.slug,
+    });
+    setSuccessMsg(`Mot de passe mis à jour pour "${cab.name}" !`);
+  }
+}
 
   async function deleteCabinet(cab: Cabinet) {
     if (!window.confirm(`Supprimer définitivement "${cab.name}" ainsi que ses rendez-vous et patients ?`)) return;
@@ -253,6 +279,13 @@ export function Admin({ navigate }: Props) {
                           className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 cursor-pointer"
                         >
                           {cab.subscription_status === "suspended" ? "Activer" : "Suspendre"}
+                        </button>
+                        <button
+                          onClick={() => resetPassword(cab)}
+                          title="Changer le mot de passe du médecin"
+                          className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 cursor-pointer"
+                        >
+                          <KeyRound className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => deleteCabinet(cab)}
