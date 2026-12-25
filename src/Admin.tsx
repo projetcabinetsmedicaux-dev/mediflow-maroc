@@ -51,13 +51,47 @@ export function Admin({ navigate }: Props) {
     window.open(`https://wa.me/${clean}?text=${encodeURIComponent(msg)}`, "_blank");
   }
 
-  async function handleCreate(e: React.FormEvent) {
+    async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setErrorMsg("");
     setSuccessMsg("");
     try {
-      await provisionCabinet({ name, slug, city, specialty, phone, subscription_end_date: endDate, email, password });
+      let finalName = name.trim();
+      let finalSlug = slug.trim();
+      let counter = 2;
+
+      while (
+        cabinets.some(
+          (c) =>
+            c.slug.toLowerCase() === finalSlug.toLowerCase() ||
+            c.name.trim().toLowerCase() === finalName.toLowerCase()
+        )
+      ) {
+        finalSlug = `${slug.trim()}-${counter}`;
+        finalName = `${name.trim()} (${counter})`;
+        counter++;
+      }
+
+      await provisionCabinet({
+        name: finalName,
+        slug: finalSlug,
+        city,
+        specialty,
+        phone,
+        subscription_end_date: endDate,
+        email,
+        password,
+      });
+      await supabase
+        .from("cabinets")
+        .update({
+          subscription_price: Number(subPrice || 300),
+          last_payment_date: new Date().toISOString().slice(0, 10),
+        })
+        .eq("slug", finalSlug);
+      setLastCreated({ name: finalName, phone, email, password, slug: finalSlug });
+      setSuccessMsg(`Cabinet "${finalName}" créé avec succès !`);
       await supabase.from("cabinets").update({ subscription_price: Number(subPrice || 300), last_payment_date: new Date().toISOString().slice(0, 10) }).eq("slug", slug);
       setLastCreated({ name, phone, email, password, slug });
       setSuccessMsg(`Cabinet "${name}" créé avec succès !`);
