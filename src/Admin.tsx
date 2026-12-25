@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Plus, Building2, CheckCircle2, Ban, ExternalLink, LogOut, Phone, MapPin, Trash2, MessageCircle, CreditCard, KeyRound } from "lucide-react";
+import { Plus, Building2, CheckCircle2, Ban, ExternalLink, LogOut, Phone, MapPin, Trash2, MessageCircle, CreditCard, KeyRound, Pencil } from "lucide-react";
 import { supabase } from "./db";
 import { Cabinet, normalizeCabinet } from "./data";
 import { provisionCabinet } from "./provision";
@@ -11,6 +11,48 @@ export function Admin({ navigate }: Props) {
   const [cabinets, setCabinets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [openModal, setOpenModal] = useState(false);
+  const [editingCab, setEditingCab] = useState<any | null>(null);
+const [editForm, setEditForm] = useState({ name: "", slug: "", city: "Casablanca", specialty: "Médecine Générale", phone: "", subscription_price: "300", subscription_end_date: "", subscription_status: "active" });
+
+function startEdit(cab: any) {
+  setErrorMsg("");
+  setEditingCab(cab);
+  setEditForm({
+    name: cab.name || "",
+    slug: cab.slug || "",
+    city: cab.city || "Casablanca",
+    specialty: cab.specialty || "Médecine Générale",
+    phone: cab.phone || "",
+    subscription_price: String(cab.subscription_price ?? 300),
+    subscription_end_date: cab.subscription_end_date || "",
+    subscription_status: cab.subscription_status || "active",
+  });
+}
+
+async function handleEditSave(e: React.FormEvent) {
+  e.preventDefault();
+  if (!editingCab) return;
+  setSubmitting(true);
+  setErrorMsg("");
+  const { error } = await supabase.from("cabinets").update({
+    name: editForm.name.trim(),
+    slug: editForm.slug.trim(),
+    city: editForm.city,
+    specialty: editForm.specialty,
+    phone: editForm.phone.trim(),
+    subscription_price: Number(editForm.subscription_price || 0),
+    subscription_end_date: editForm.subscription_end_date || null,
+    subscription_status: editForm.subscription_status,
+  }).eq("id", editingCab.id);
+  setSubmitting(false);
+  if (error) {
+    setErrorMsg(`Erreur modification : ${error.message}`);
+  } else {
+    setSuccessMsg(`Cabinet "${editForm.name}" mis à jour avec succès.`);
+    setEditingCab(null);
+    await loadCabinets();
+  }
+}
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -320,6 +362,13 @@ async function resetPassword(cab: Cabinet) {
                         >
                           <KeyRound className="w-4 h-4" />
                         </button>
+                                                <button
+                          onClick={() => startEdit(cab)}
+                          title="Modifier toutes les données du cabinet"
+                          className="p-1.5 rounded-lg text-sky-700 hover:bg-sky-50 cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => deleteCabinet(cab)}
                           title="Supprimer ce cabinet"
@@ -458,6 +507,67 @@ async function resetPassword(cab: Cabinet) {
           </div>
         </div>
       )}
+       {editingCab && (
+     <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+       <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+         <h2 className="text-lg font-bold mb-4">Modifier le cabinet : {editingCab.name}</h2>
+         <form onSubmit={handleEditSave} className="space-y-3">
+           <div>
+             <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nom du cabinet / médecin</label>
+             <input required value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+           </div>
+           <div className="grid grid-cols-2 gap-3">
+             <div>
+               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Slug URL</label>
+               <input required value={editForm.slug} onChange={(e) => setEditForm({ ...editForm, slug: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+             </div>
+             <div>
+               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Téléphone</label>
+               <input required value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+             </div>
+           </div>
+           <div className="grid grid-cols-2 gap-3">
+             <div>
+               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Ville</label>
+               <select value={editForm.city} onChange={(e) => setEditForm({ ...editForm, city: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                 {MOROCCAN_CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+               </select>
+             </div>
+             <div>
+               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Spécialité</label>
+               <select value={editForm.specialty} onChange={(e) => setEditForm({ ...editForm, specialty: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                 {MEDICAL_SPECIALTIES.map((sp) => <option key={sp} value={sp}>{sp}</option>)}
+               </select>
+             </div>
+           </div>
+           <div className="grid grid-cols-3 gap-3">
+             <div>
+               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Abonnement (MAD)</label>
+               <input type="number" min="0" required value={editForm.subscription_price} onChange={(e) => setEditForm({ ...editForm, subscription_price: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+             </div>
+             <div>
+               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Date d'expiration</label>
+               <input type="date" value={editForm.subscription_end_date} onChange={(e) => setEditForm({ ...editForm, subscription_end_date: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+             </div>
+             <div>
+               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Statut</label>
+               <select value={editForm.subscription_status} onChange={(e) => setEditForm({ ...editForm, subscription_status: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                 <option value="active">Actif</option>
+                 <option value="suspended">Suspendu</option>
+               </select>
+             </div>
+           </div>
+           {errorMsg && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{errorMsg}</div>}
+           <div className="flex justify-end gap-2 pt-3">
+             <button type="button" onClick={() => setEditingCab(null)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm cursor-pointer">Annuler</button>
+             <button type="submit" disabled={submitting} className="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer">
+               {submitting ? "Enregistrement..." : "Enregistrer"}
+             </button>
+           </div>
+         </form>
+       </div>
+     </div>
+   )}
     </div>
   );
 }
