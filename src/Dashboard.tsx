@@ -159,10 +159,32 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
     else{const {error}=await db.from('patients').delete().eq('id',editing.id).eq('cabinet_id',cabinetId).select('id').single();if(error){errorMessage('Suppression impossible.');setBusy(false);return}await load()}
     setBusy(false);close();setNotice('Dossier supprimé.')
   }
+   const [photoData, setPhotoData] = useState<string>('');
+  useEffect(() => { if (c?.photo) setPhotoData(c.photo); }, [c?.photo]);
+
+  function handlePhotoUpload(e: any) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const max = 280;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setPhotoData(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
   async function saveCabinet(e:FormEvent<HTMLFormElement>){
     const f=formValues(e);if(!c||busy)return
     const starts=String(f.get('starts')??''),ends=String(f.get('ends')??'')
-    const value={name:String(f.get('name')),slug:String(f.get('slug')),specialty:String(f.get('specialty')),city:String(f.get('city')),address:String(f.get('address')),languages:String(f.get('languages')),photo:String(f.get('photo')),primary_color:String(f.get('color')),starts:starts||null,ends:ends||null,fee:Number(f.get('fee')),show_fee: f.get('show_fee') === 'on',
+    const value={name:String(f.get('name')),slug:String(f.get('slug')),specialty:String(f.get('specialty')),city:String(f.get('city')),address:String(f.get('address')),languages:String(f.get('languages')),photo: photoData || c.photo || '',primary_color:String(f.get('color')),starts:starts||null,ends:ends||null,fee:Number(f.get('fee')),show_fee: f.get('show_fee') === 'on',
 control_is_free: f.get('control_is_free') === 'on',
 control_fee: Number(f.get('control_fee') || 0),
 header_notes: String(f.get('header_notes') ?? ''),
@@ -216,7 +238,15 @@ days:f.getAll('days').map(Number)}
     </form><form onSubmit={saveCabinet} className={`${card} grid gap-4 p-5 sm:grid-cols-2`}>
       <Label name="Nom du cabinet"><input name="name" defaultValue={c.name} required maxLength={120} className={field}/></Label><Label name="Identifiant URL"><input name="slug" defaultValue={c.slug} required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={80} className={field}/></Label><Label name="Spécialité"><select name="specialty" defaultValue={c.specialty} className={field}>{MEDICAL_SPECIALTIES.map(s=><option key={s}>{s}</option>)}
 </select></Label><Label name="Ville"><select name="city" defaultValue={c.city} className={field}>{MOROCCAN_CITIES.map(v=><option key={v}>{v}</option>)}</select></Label>
-<Label name="Adresse exacte"><input name="address" defaultValue={c.address} required className={field}/></Label><Label name="Langues"><input name="languages" defaultValue={c.languages} required className={field}/></Label><Label name="URL HTTPS de la photo / du logo"><input name="photo" defaultValue={c.photo} maxLength={500} className={field}/></Label><Label name="Couleur principale"><input name="color" type="color" defaultValue={c.primary_color} className={`${field} p-1`}/></Label>
+<Label name="Adresse exacte"><input name="address" defaultValue={c.address} required className={field}/></Label><Label name="Langues"><input name="languages" defaultValue={c.languages} required className={field}/></Label><Label name="Photo du médecin ou Logo du cabinet">
+  <div className="flex items-center gap-3">
+    {(photoData || c.photo) && (
+      <img src={photoData || c.photo} alt="Aperçu" className="h-11 w-11 rounded-full object-cover border border-slate-200 shrink-0" />
+    )}
+    <input type="file" accept="image/*" onChange={handlePhotoUpload} className={`${field} py-1.5 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-sky-50 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-sky-700 hover:file:bg-sky-100`} />
+  </div>
+</Label>
+<Label name="Couleur principale"><input name="color" type="color" defaultValue={c.primary_color} className={`${field} p-1`}/></Label>
       <Label name="Début des consultations"><input name="starts" type="time" step={1800} defaultValue={c.starts?.slice(0,5)} className={field}/></Label><Label name="Fin des consultations"><input name="ends" type="time" step={1800} defaultValue={c.ends?.slice(0,5)} className={field}/></Label>
       <p className="text-sm text-muted sm:col-span-2">Laissez les deux horaires vides pour proposer les créneaux par défaut de 09 h à 18 h.</p>
       <Label name="Tarif de consultation (MAD)"><input name="fee" type="number" min="0" max="100000" step="0.01" defaultValue={c.fee} required className={field}/></Label><Label name="Tarif du contrôle (MAD) — si payant"><input name="control_fee" type="number" min="0" max="100000" step="0.01" defaultValue={c.control_fee ?? 100} className={field}/></Label>
