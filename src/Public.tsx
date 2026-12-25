@@ -83,19 +83,76 @@ export function Public({ slug, navigate }: Props) {
   }, [slug]);
 
   useEffect(() => {
-    if (!slug || !date) return;
+    if (!cabinet || !date) return;
     let active = true;
+
     async function loadSlots() {
       setLoadingSlots(true);
       setSelectedTime("");
-      const { data, error } = await supabase.rpc("public_slots", { p_slug: slug, p_date: date });
+
+      const dayOfWeek = new Date(`${date}T12:00:00`).getDay();
+      const openDays: number[] = Array.isArray((cabinet as any).days) && (cabinet as any).days.length
+        ? (cabinet as any).days
+        :;
+
+      if (!openDays.includes(dayOfWeek)) {
+        if (active) {
+          setSlots([]);
+          setLoadingSlots(false);
+        }
+        return;
+      }
+
+      const toMinutes = (hhmm: string) => {
+        const [h, m] = hhmm.split(":").map(Number);
+        return (h || 0) * 60 + (m || 0);
+      };
+      const toHHMM = (totalMin: number) => {
+        const h = String(Math.floor(totalMin / 60)).padStart(2, "0");
+        const m = String(totalMin % 60).padStart(2, "0");
+        return `${h}:${m}`;
+      };
+
+      const startStr = (cabinet as any).starts ? String((cabinet as any).starts).slice(0, 5) : "09:00";
+      const endStr = (cabinet as any).ends ? String((cabinet as any).ends).slice(0, 5) : "18:00";
+      const startMin = toMinutes(startStr);
+      const endMin = toMinutes(endStr);
+
+      const consultDur = Number((cabinet as any).consultation_duration || 30);
+      const controlDur = Number((cabinet as any).control_duration || 15);
+      const step = reason === "Contrôle" ? controlDur : consultDur;
+
+      const { data: existing } = await supabase
+        .from("appointments")
+        .select("time, reason, status")
+        .eq("cabinet_id", cabinet!.id)
+        .eq("date", date)
+        .not("status", "in", '("cancelled","no_show")');
+
       if (!active) return;
-      setSlots(!error && Array.isArray(data) ? data : []);
+
+      const busyRanges = (existing ?? []).map((a: any) => {
+        const s = toMinutes(String(a.time).slice(0, 5));
+        const dur = a.reason === "Contrôle" ? controlDur : consultDur;
+        return { start: s, end: s + dur };
+      });
+
+      const available: string[] = [];
+      for (let t = startMin; t + step <= endMin; t += step) {
+        const slotEnd = t + step;
+        const overlaps = busyRanges.some((b) => t < b.end && slotEnd > b.start);
+        if (!overlaps) {
+          available.push(toHHMM(t));
+        }
+      }
+
+      setSlots(available);
       setLoadingSlots(false);
     }
+
     loadSlots();
     return () => { active = false; };
-  }, [slug, date]);
+  }, [cabinet, date, reason]);
 
   async function handleBook(e: React.FormEvent) {
     e.preventDefault();
