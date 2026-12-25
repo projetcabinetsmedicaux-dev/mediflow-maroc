@@ -29,30 +29,31 @@ function startEdit(cab: any) {
   });
 }
 
-async function handleEditSave(e: React.FormEvent) {
-  e.preventDefault();
-  if (!editingCab) return;
-  setSubmitting(true);
-  setErrorMsg("");
-  const { error } = await supabase.from("cabinets").update({
-    name: editForm.name.trim(),
-    slug: editForm.slug.trim(),
-    city: editForm.city,
-    specialty: editForm.specialty,
-    phone: editForm.phone.trim(),
-    subscription_price: Number(editForm.subscription_price || 0),
-    subscription_end_date: editForm.subscription_end_date || null,
-    subscription_status: editForm.subscription_status,
-  }).eq("id", editingCab.id);
-  setSubmitting(false);
-  if (error) {
-    setErrorMsg(`Erreur modification : ${error.message}`);
-  } else {
-    setSuccessMsg(`Cabinet "${editForm.name}" mis à jour avec succès.`);
-    setEditingCab(null);
-    await loadCabinets();
+  async function handleEditSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingCab) return;
+    setSubmitting(true);
+    setErrorMsg("");
+    const { error } = await supabase.rpc("admin_update_cabinet", {
+      p_id: editingCab.id,
+      p_name: editForm.name.trim(),
+      p_slug: editForm.slug.trim(),
+      p_city: editForm.city,
+      p_specialty: editForm.specialty,
+      p_phone: editForm.phone.trim(),
+      p_subscription_price: Number(editForm.subscription_price || 0),
+      p_subscription_end_date: editForm.subscription_end_date || null,
+      p_subscription_status: editForm.subscription_status,
+    });
+    setSubmitting(false);
+    if (error) {
+      setErrorMsg(`Erreur modification : ${error.message}`);
+    } else {
+      setSuccessMsg(`Cabinet "${editForm.name}" mis à jour avec succès.`);
+      setEditingCab(null);
+      await loadCabinets();
+    }
   }
-}
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
