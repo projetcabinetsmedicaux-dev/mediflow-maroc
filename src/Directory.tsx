@@ -142,12 +142,20 @@ export function Directory({ navigate }: Props) {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <div
-                          style={{ backgroundColor: `${accent}15`, color: accent }}
-                          className="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-lg shrink-0"
-                        >
-                          {cab.name.charAt(0).toUpperCase()}
-                        </div>
+                                             {(cab as any).photo ? (
+                       <img
+                         src={(cab as any).photo}
+                         alt={cab.name}
+                         className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                       />
+                     ) : (
+                       <div
+                         style={{ backgroundColor: `${accent}15`, color: accent }}
+                         className="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-lg shrink-0"
+                       >
+                         {cab.name.charAt(0).toUpperCase()}
+                       </div>
+                     )}
                         <div>
                           <h2 className="font-bold text-slate-900 text-base">{cab.name}</h2>
                           <p className="text-xs font-medium text-sky-700 flex items-center gap-1 mt-0.5">
