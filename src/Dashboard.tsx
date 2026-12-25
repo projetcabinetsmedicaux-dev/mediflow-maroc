@@ -282,7 +282,6 @@ function PatientForm({editing,c,demo,canManage,busy,save,remove,notice,reportErr
         {documentText.trim()&&<button type="button" className={secondary} onClick={()=>setDocumentText('')}>Effacer</button>}
       </div>
     </fieldset>}
-}
     {editing&&<div className="sm:col-span-2"><h3 className="flex items-center gap-2 font-extrabold"><ClipboardList size={17}/> Historique des rendez-vous</h3><ul className="mt-2 space-y-1 text-sm text-muted">{history.map(a=><li key={a.id}>{a.date} · {a.reason} · {statuses[a.status]}</li>)}</ul>{!history.length&&<p className="mt-2 text-sm text-muted">{visitError||'Aucun rendez-vous associé.'}</p>}</div>}
     <div className="sm:col-span-2"><Notice>{notice}</Notice></div><button className={primary} disabled={busy}>Enregistrer le dossier</button>{editing&&canManage&&<button type="button" className={`${secondary} text-rose-800`} disabled={busy} onClick={remove}>Supprimer le dossier</button>}
   </form>
