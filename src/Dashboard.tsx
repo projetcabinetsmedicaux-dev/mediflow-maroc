@@ -163,17 +163,26 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
           ]);
           createdCount++;
         } else {
-          const { error } = await db.rpc('staff_schedule', {
-            p_date: dStr,
-            p_time: tStr,
-            p_patient: null,
-            p_name: '',
-            p_phone: '',
-            p_reason: reason,
-            p_amount: 0,
-            p_blocked: true,
+          const { error } = await db.from('appointments').insert({
+            cabinet_id: c.id,
+            date: dStr,
+            time: tStr,
+            patient_id: null,
+            patient_name: 'Créneau bloqué',
+            patient_phone: '',
+            reason,
+            status: 'confirmed',
+            blocked: true,
+            ticket: 0,
+            queue_number: 0,
+            amount: 0,
+            price: 0,
           });
-          if (!error) createdCount++;
+          if (!error) {
+            createdCount++;
+          } else {
+            lastErr = error.message;
+          }
         }
       }
     }
