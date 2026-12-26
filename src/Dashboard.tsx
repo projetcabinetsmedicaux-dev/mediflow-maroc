@@ -56,6 +56,7 @@ function Workspace({demo,cabinetId,role}:{demo:boolean;cabinetId:string;role?:st
     ])
     if(c.error){setNotice('Impossible de charger le cabinet. Vérifiez votre connexion et les migrations.');return}
     const cabinet=c.data&&toPublicCabinet(c.data,c.data.slug)
+    if (cabinet && c.data) { (cabinet as any).consultation_duration = Number(c.data.consultation_duration ?? 30); (cabinet as any).control_duration = Number(c.data.control_duration ?? 15); }
     if(!cabinet){setNotice('Le cabinet est inaccessible, suspendu ou expiré.');setRemote({cabinet:null,patients:[],appointments:[],audit:[]});return}
     setDataError(p.error||a.error||l.error?'Certains dossiers ou rendez-vous n’ont pas pu être chargés.':'')
     const statusToNum: Record<string, number> = { confirmed: 0, waiting: 1, in_consultation: 2, completed: 3, no_show: 4, cancelled: 4 };
@@ -320,7 +321,7 @@ days:f.getAll('days').map(Number)}
       <p className="text-sm text-muted sm:col-span-2">Laissez les deux horaires vides pour proposer les créneaux par défaut de 09 h à 18 h.</p>
       <Label name="Tarif de consultation (MAD)"><input name="fee" type="number" min="0" max="100000" step="0.01" defaultValue={c.fee} required className={field}/></Label><Label name="Tarif du contrôle (MAD) — si payant"><input name="control_fee" type="number" min="0" max="100000" step="0.01" defaultValue={c.control_fee ?? 100} className={field}/></Label>
 <Label name="Durée d'un créneau (Consultation & Contrôle)">
-  <select name="slot_duration" defaultValue={(c as any).consultation_duration ?? 30} className={field}>
+<select key={(c as any).consultation_duration ?? 30} name="slot_duration" defaultValue={(c as any).consultation_duration ?? 30} className={field}>
     <option value="5">5 minutes</option>
     <option value="10">10 minutes</option>
     <option value="15">15 minutes</option>
