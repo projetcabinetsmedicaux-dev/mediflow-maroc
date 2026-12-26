@@ -152,45 +152,38 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
     setBusy(true);
     setNotice('');
 
-    let createdCount = 0;
-    for (const dStr of blockDates) {
-      for (const tStr of blockTimes) {
-        if (appointments.some((a) => a.date === dStr && a.time.slice(0, 5) === tStr)) continue;
-        if (demo) {
-          d.setAppointments((list) => [
-            ...list,
-            { id: id(), date: dStr, time: tStr, patient_id: null, reason, status: 0, blocked: true, amount: 0, payment: null, ticket: 0 },
-          ]);
-          createdCount++;
-        } else {
-          const { error } = await db.from('appointments').insert({
-            cabinet_id: c.id,
-            date: dStr,
-            time: tStr,
-            patient_id: null,
-            patient_name: 'Créneau bloqué',
-            patient_phone: '',
-            reason,
-            status: 'confirmed',
-            blocked: true,
-            ticket: 0,
-            queue_number: 0,
-            amount: 0,
-            price: 0,
-          });
-          if (!error) {
-            createdCount++;
-          } else {
-            lastErr = error.message;
+    try {
+      if (demo) {
+        for (const dStr of blockDates) {
+          for (const tStr of blockTimes) {
+            if (!appointments.some((a) => a.date === dStr && a.time.slice(0, 5) === tStr)) {
+              d.setAppointments((list) => [
+                ...list,
+                { id: id(), date: dStr, time: tStr, patient_id: null, reason, status: 0, blocked: true, amount: 0, payment: null, ticket: 0 },
+              ]);
+            }
           }
         }
+        close();
+        setNotice('Créneau(x) bloqué(s) en mode démo.');
+      } else {
+        const { data: count, error } = await db.rpc('doctor_block_slots', {
+          p_cabinet_id: c.id,
+          p_dates: blockDates,
+          p_times: blockTimes,
+          p_reason: reason,
+        });
+        if (error) {
+          errorMessage(`Erreur blocage : ${error.message}`);
+          return;
+        }
+        await load();
+        close();
+        setNotice(`${Number(count ?? 0)} créneau(x) bloqué(s) sur ${blockDates.length} jour(s).`);
       }
+    } finally {
+      setBusy(false);
     }
-
-    if (!demo) await load();
-    setBusy(false);
-    close();
-    setNotice(`${createdCount} créneau(x) bloqué(s) sur ${blockDates.length} jour(s).`);
   }
   async function addAppointment(e:FormEvent<HTMLFormElement>){
     const f=formValues(e);if(!c||busy)return
