@@ -197,11 +197,20 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
       const pid=block?null:patientId||id(),ticket=block?0:Math.max(0,...appointments.filter(a=>a.date===rdvDate).map(a=>a.ticket))+1
       if(pid&&!patientId){d.setPatients(list=>[...list,{...blankPatient,id:pid,name,phone}]);logDemo('INSERT',pid)}
       d.setAppointments(list=>[...list,{id:id(),date:rdvDate,time,patient_id:pid,reason,status:0,blocked:block,amount,payment:null,ticket}])
-    }else{
-      const {error}=await db.rpc('staff_schedule',{p_date:rdvDate,p_time:time,p_patient:patientId||null,p_name:name,p_phone:phone,p_reason:reason,p_amount:amount,p_blocked:block})
-      if(error){errorMessage('Créneau occupé ou informations non valides.');setBusy(false);return}
-      await load()
-    }
+            } else {
+          const { error } = await db.from('appointments').insert({
+            cabinet_id: c.id,
+            date: dStr,
+            time: tStr,
+            patient_id: null,
+            reason,
+            status: 'confirmed',
+            blocked: true,
+            amount: 0,
+            price: 0,
+          });
+          if (!error) createdCount++;
+        }
     setBusy(false);close();setNotice(block?'Créneau bloqué.':'Rendez-vous ajouté.')
   }
   async function removeBlock(a:Appointment){
