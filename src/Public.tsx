@@ -120,7 +120,7 @@ export function Public({ slug, navigate }: Props) {
 
       const consultDur = Number((cabinet as any).consultation_duration || 30);
       const controlDur = Number((cabinet as any).control_duration || 15);
-      const step = reason === "Contrôle" ? controlDur : consultDur;
+      const step = Number((cabinet as any).consultation_duration || 30);
 
       const { data: existing } = await supabase
         .from("appointments")
@@ -133,7 +133,7 @@ export function Public({ slug, navigate }: Props) {
 
       const busyRanges = (existing ?? []).map((a: any) => {
         const s = toMinutes(String(a.time).slice(0, 5));
-        const dur = a.reason === "Contrôle" ? controlDur : consultDur;
+        const dur = step;
         return { start: s, end: s + dur };
       });
 
