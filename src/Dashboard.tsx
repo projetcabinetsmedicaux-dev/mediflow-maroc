@@ -115,6 +115,73 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
     }
     setBusy(false);return true
   }
+    const [blockDates, setBlockDates] = useState<string[]>([]);
+  const [blockTimes, setBlockTimes] = useState<string[]>([]);
+  const [blockMonth, setBlockMonth] = useState<string>(() => today.slice(0, 7));
+
+  function openBlockModal() {
+    setNotice('');
+    const baseDate = section === 'agenda' ? date : today;
+    setBlockDates([baseDate]);
+    setBlockTimes([]);
+    setBlockMonth(baseDate.slice(0, 7));
+    setDialog('block');
+  }
+
+  function generateCabinetSlots(): string[] {
+    if (!c) return [];
+    const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+    const toStr = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const start = toMin(c.starts ? c.starts.slice(0, 5) : '09:00');
+    const end = toMin(c.ends ? c.ends.slice(0, 5) : '18:00');
+    const step = Number((c as any).consultation_duration || 30);
+    const list: string[] = [];
+    for (let t = start; t + step <= end; t += step) list.push(toStr(t));
+    return list;
+  }
+
+  async function saveMultiBlock(e: FormEvent<HTMLFormElement>) {
+    const f = formValues(e);
+    if (!c || busy) return;
+    if (!blockDates.length || !blockTimes.length) {
+      errorMessage('Sélectionnez au moins un jour sur le calendrier et un créneau horaire.');
+      return;
+    }
+    const reason = String(f.get('reason') || 'Créneau bloqué').trim();
+    setBusy(true);
+    setNotice('');
+
+    let createdCount = 0;
+    for (const dStr of blockDates) {
+      for (const tStr of blockTimes) {
+        if (appointments.some((a) => a.date === dStr && a.time.slice(0, 5) === tStr)) continue;
+        if (demo) {
+          d.setAppointments((list) => [
+            ...list,
+            { id: id(), date: dStr, time: tStr, patient_id: null, reason, status: 0, blocked: true, amount: 0, payment: null, ticket: 0 },
+          ]);
+          createdCount++;
+        } else {
+          const { error } = await db.rpc('staff_schedule', {
+            p_date: dStr,
+            p_time: tStr,
+            p_patient: null,
+            p_name: '',
+            p_phone: '',
+            p_reason: reason,
+            p_amount: 0,
+            p_blocked: true,
+          });
+          if (!error) createdCount++;
+        }
+      }
+    }
+
+    if (!demo) await load();
+    setBusy(false);
+    close();
+    setNotice(`${createdCount} créneau(x) bloqué(s) sur ${blockDates.length} jour(s).`);
+  }
   async function addAppointment(e:FormEvent<HTMLFormElement>){
     const f=formValues(e);if(!c||busy)return
     const block=dialog==='block', rdvDate=String(f.get('date')),time=String(f.get('time')),patientId=String(f.get('patient')??'')
@@ -230,7 +297,7 @@ days:f.getAll('days').map(Number)}
     {section!=='settings'&&<Notice>{dataError}</Notice>}
     {!dialog&&<Notice>{notice}</Notice>}
     {section==='today'&&<><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{metrics.map(([name,value,Icon,color])=><div key={name} className={`${card} p-4`}><span className={`inline-flex rounded-lg p-2 ${color}`}><Icon size={19}/></span><div className="mt-3 text-2xl font-extrabold">{value}</div><div className="mt-1 text-sm font-bold text-muted">{name}</div></div>)}</div><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-extrabold">Salle d’attente</h2><button className={secondary} aria-pressed={arabic} onClick={()=>setArabic(!arabic)}>Rappel WhatsApp : {arabic?'العربية':'Français'}</button></div>{showRows(allToday)}</>}
-    {section==='agenda'&&<><div className={`${card} flex flex-wrap items-center gap-2 p-3`}><button aria-label="Période précédente" className={secondary} onClick={()=>setDate(shiftDay(date,mode==='Jour'?-1:-7))}><ArrowLeft size={17}/></button><input aria-label="Date d’agenda" type="date" className={`${field} w-auto`} value={date} onChange={e=>{if(e.target.value)setDate(e.target.value)}}/><button aria-label="Période suivante" className={secondary} onClick={()=>setDate(shiftDay(date,mode==='Jour'?1:7))}><ArrowRight size={17}/></button>{['Jour','Semaine'].map(m=><button key={m} aria-pressed={m===mode} className={m===mode?primary:secondary} onClick={()=>setMode(m)}>{m}</button>)}<select aria-label="Filtrer par statut" className={`${field} w-auto max-w-full`} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Tous les statuts</option>{statuses.map((s,i)=><option key={s} value={i}>{s}</option>)}</select><button className={secondary} onClick={()=>{setNotice('');setDialog('block')}}>Bloquer un créneau</button></div>{mode==='Jour'?showRows(visibleAgenda):<div className="grid gap-3">{Array.from({length:7},(_,i)=>shiftDay(weekStart,i)).map(dt=><section key={dt}><h2 className="mb-2 text-sm font-extrabold capitalize">{labelDate(dt)}</h2>{showRows(visibleAgenda.filter(a=>a.date===dt))}</section>)}</div>}</>}
+    {section==='agenda'&&<><div className={`${card} flex flex-wrap items-center gap-2 p-3`}><button aria-label="Période précédente" className={secondary} onClick={()=>setDate(shiftDay(date,mode==='Jour'?-1:-7))}><ArrowLeft size={17}/></button><input aria-label="Date d’agenda" type="date" className={`${field} w-auto`} value={date} onChange={e=>{if(e.target.value)setDate(e.target.value)}}/><button aria-label="Période suivante" className={secondary} onClick={()=>setDate(shiftDay(date,mode==='Jour'?1:7))}><ArrowRight size={17}/></button>{['Jour','Semaine'].map(m=><button key={m} aria-pressed={m===mode} className={m===mode?primary:secondary} onClick={()=>setMode(m)}>{m}</button>)}<select aria-label="Filtrer par statut" className={`${field} w-auto max-w-full`} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Tous les statuts</option>{statuses.map((s,i)=><option key={s} value={i}>{s}</option>)}</select><button className={secondary} onClick={openBlockModal}>Bloquer un créneau</button></div>{mode==='Jour'?showRows(visibleAgenda):<div className="grid gap-3">{Array.from({length:7},(_,i)=>shiftDay(weekStart,i)).map(dt=><section key={dt}><h2 className="mb-2 text-sm font-extrabold capitalize">{labelDate(dt)}</h2>{showRows(visibleAgenda.filter(a=>a.date===dt))}</section>)}</div>}</>}
     {section==='patients'&&<><div className="flex flex-wrap gap-3"><input aria-label="Rechercher un patient" placeholder="Nom, CIN ou téléphone" className={`${field} max-w-sm`} value={search} onChange={e=>setSearch(e.target.value)}/><button className={primary} onClick={()=>{setNotice('');setDialog('patient')}}><Plus size={17}/> Nouveau patient</button></div><div className={`${card} divide-y divide-line`}>{patients.filter(p=>`${p.name??''} ${p.cin??''} ${p.phone??''}`.toLowerCase().includes((search??'').toLowerCase())).map(p=><div key={p.id} className="flex flex-wrap items-center gap-3 p-4"><Avatar name={p.name??'Patient'}/><div className="min-w-28 grow"><div className="font-extrabold">{p.name}</div><div className="text-sm text-muted">{p.phone||'Téléphone non renseigné'} · {p.insurance}</div></div><button className={secondary} onClick={()=>{setNotice('');setEditing(p);setDialog('patient')}}>Ouvrir le dossier</button></div>)}{!patients.some(p=>`${p.name??''} ${p.cin??''} ${p.phone??''}`.toLowerCase().includes((search??'').toLowerCase()))&&<p className="p-4 text-sm text-muted">Aucun patient trouvé.</p>}</div></>}
     {section==='cash'&&<><div className={`${card} flex flex-wrap items-end gap-3 p-4`}><Label name="Date des encaissements"><input className={field} value={cashDate} type="date" onChange={e=>{if(e.target.value)setCashDate(e.target.value)}}/></Label><button className={secondary} onClick={()=>download(new Blob(['\ufeff'+[['Heure','Ticket','Moyen','Montant MAD'],...cash.map(a=>[a.time,a.ticket,a.payment??'',a.amount])].map(row=>row.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`caisse-${cashDate}.csv`)}>Exporter CSV</button><button className={secondary} onClick={()=>{if(!printReport(`Caisse · ${cashDate}`,[c.name,...cash.map(a=>`${a.time.slice(0,5)} · Ticket ${a.ticket} · ${a.payment} · ${money(a.amount)}`),`Total : ${money(total(cash))}`]))errorMessage('Autorisez les fenêtres contextuelles pour imprimer.')}}>Imprimer / PDF</button></div><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{payments.map(p=><div className={`${card} p-4`} key={p}><div className="text-sm font-bold text-muted">{p}</div><strong>{money(total(cash.filter(a=>a.payment===p)))}</strong></div>)}</div><div className={`${card} divide-y divide-line`}><div className="p-4 font-extrabold">Total encaissé : {money(total(cash))}</div>{cash.map(a=><div className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm font-bold" key={a.id}><span>{a.time.slice(0,5)} · Ticket {a.ticket} · {lookup(a.patient_id)?.name ?? 'Patient'}</span><div className="flex items-center gap-2"><span>{a.payment} · {money(a.amount)}</span><button type="button" className={secondary} onClick={()=>{if(!printReport(`Reçu · Ticket ${a.ticket}`,[c.name,c.address,c.phone,(c as any).header_notes||'',`Date : ${a.date} à ${a.time.slice(0,5)}`,`Patient : ${lookup(a.patient_id)?.name ?? 'Patient'}`,`Motif : ${a.reason}`,`Montant réglé : ${money(a.amount)} (${a.payment})`,'','Signature et cachet : __________________'].filter(Boolean)))errorMessage('Autorisez les fenêtres contextuelles pour imprimer.')}}>Reçu</button></div></div>)}{!cash.length&&<p className="p-4 text-sm text-muted">Aucun encaissement pour cette date.</p>}</div></>}
     {section==='settings'&&canManage&&<><form onSubmit={saveCabinetPhone} className={`${card} grid items-end gap-3 p-5 sm:grid-cols-[minmax(0,1fr)_auto]`}>
@@ -283,10 +350,97 @@ days:f.getAll('days').map(Number)}
     {section==='audit'&&canManage&&<div className={`${card} divide-y divide-line`}>{audit.map(l=><div key={l.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm"><strong>{({INSERT:'Création',UPDATE:'Modification',DELETE:'Suppression'} as Record<string,string>)[l.action]??l.action}</strong><span className="break-all">Patient : {l.patient_id}</span><span className="break-all">Auteur : {l.actor_id??'Réservation publique'}</span><time dateTime={l.created_at}>{new Date(l.created_at).toLocaleString('fr-MA',{timeZone:'Africa/Casablanca'})}</time></div>)}{!audit.length&&<p className="p-4 text-sm text-muted">Aucune opération enregistrée.</p>}</div>}
     {!titles[section]||(!canManage&&['audit','settings'].includes(section))?<Notice>Vue indisponible pour votre rôle.</Notice>:null}
     </main></div>
-    {(dialog==='new'||dialog==='block')&&<Modal title={dialog==='block'?'Bloquer un créneau':'Ajouter un rendez-vous'} onClose={close}><form onSubmit={addAppointment} className="grid gap-3">
-    {dialog==='new'&&<><Label name="Patient existant"><select name="patient" className={field}><option value="">Nouveau patient</option>{patients.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Label><Label name="Nom (nouveau patient)"><input name="name" className={field} maxLength={120}/></Label><Label name="Mobile (nouveau patient)"><input name="phone" type="tel" className={field}/></Label></>}
+    {dialog==='new'&&<Modal title="Ajouter un rendez-vous" onClose={close}><form onSubmit={addAppointment} className="grid gap-3">
+    <Label name="Patient existant"><select name="patient" className={field}><option value="">Nouveau patient</option>{patients.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Label><Label name="Nom (nouveau patient)"><input name="name" className={field} maxLength={120}/></Label><Label name="Mobile (nouveau patient)"><input name="phone" type="tel" className={field}/></Label>
     <div className="grid grid-cols-2 gap-3"><Label name="Date"><input name="date" type="date" defaultValue={section==='agenda'?date:today} required className={field}/></Label><Label name="Heure"><input name="time" type="time" step={1800} defaultValue={c.starts?.slice(0,5)??'09:00'} required className={field}/></Label></div>
-    <Label name="Motif"><input name="reason" defaultValue={dialog==='block'?'Pause':reasons(c)[0]} maxLength={120} required className={field}/></Label>{dialog==='new'&&<Label name="Montant (MAD)"><input className={field} name="amount" type="number" min="0" max="100000" step="0.01" required defaultValue={c.fee}/></Label>}<Notice>{notice}</Notice><button className={primary} disabled={busy}>{dialog==='block'?'Bloquer':'Ajouter le rendez-vous'}</button></form></Modal>}
+    <Label name="Motif"><input name="reason" defaultValue={reasons(c)[0]} maxLength={120} required className={field}/></Label><Label name="Montant (MAD)"><input className={field} name="amount" type="number" min="0" max="100000" step="0.01" required defaultValue={c.fee}/></Label><Notice>{notice}</Notice><button className={primary} disabled={busy}>Ajouter le rendez-vous</button></form></Modal>}
+    {dialog==='block'&&<Modal title="Bloquer des créneaux (Calendrier)" onClose={close}>
+      <form onSubmit={saveMultiBlock} className="grid gap-4">
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">1. Sélectionnez les jours ({blockDates.length} sélectionné{blockDates.length > 1 ? 's' : ''})</span>
+            <div className="flex items-center gap-1">
+              <button type="button" className={`${secondary} px-2 py-1 text-xs`} onClick={() => {
+                const [y, m] = blockMonth.split('-').map(Number);
+                const prev = new Date(y, m - 2, 1);
+                setBlockMonth(`${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`);
+              }}>◀</button>
+              <span className="px-2 text-xs font-bold capitalize">
+                {new Date(`${blockMonth}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+              </span>
+              <button type="button" className={`${secondary} px-2 py-1 text-xs`} onClick={() => {
+                const [y, m] = blockMonth.split('-').map(Number);
+                const next = new Date(y, m, 1);
+                setBlockMonth(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
+              }}>▶</button>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-2.5">
+            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500 mb-1">
+              {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map((j) => <div key={j}>{j}</div>)}
+            </div>
+            <div className="grid grid-cols-7 gap-1">
+              {(() => {
+                const [y, m] = blockMonth.split('-').map(Number);
+                const firstDay = new Date(y, m - 1, 1).getDay();
+                const offset = firstDay === 0 ? 6 : firstDay - 1;
+                const daysInMonth = new Date(y, m, 0).getDate();
+                const cells = [];
+                for (let i = 0; i < offset; i++) cells.push(<div key={`empty-${i}`} />);
+                for (let dNum = 1; dNum <= daysInMonth; dNum++) {
+                  const iso = `${blockMonth}-${String(dNum).padStart(2, '0')}`;
+                  const active = blockDates.includes(iso);
+                  cells.push(
+                    <button
+                      type="button"
+                      key={iso}
+                      onClick={() => setBlockDates((prev) => prev.includes(iso) ? prev.filter((x) => x !== iso) : [...prev, iso])}
+                      className={`h-8 rounded-lg text-xs font-bold transition cursor-pointer ${active ? 'bg-sky-600 text-white shadow-xs' : 'bg-white text-slate-700 hover:bg-sky-50 border border-slate-200/70'}`}
+                    >
+                      {dNum}
+                    </button>
+                  );
+                }
+                return cells;
+              })()}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-extrabold uppercase tracking-wide text-slate-600">2. Cochez les créneaux ({blockTimes.length})</span>
+            <div className="flex gap-1.5">
+              <button type="button" className="text-xs font-bold text-sky-700 hover:underline cursor-pointer" onClick={() => setBlockTimes(generateCabinetSlots())}>Tout cocher</button>
+              <span className="text-slate-300">|</span>
+              <button type="button" className="text-xs font-medium text-slate-500 hover:underline cursor-pointer" onClick={() => setBlockTimes([])}>Vider</button>
+            </div>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5 max-h-40 overflow-y-auto rounded-xl border border-slate-200 p-2 bg-white">
+            {generateCabinetSlots().map((slot) => {
+              const checked = blockTimes.includes(slot);
+              return (
+                <button
+                  type="button"
+                  key={slot}
+                  onClick={() => setBlockTimes((prev) => prev.includes(slot) ? prev.filter((x) => x !== slot) : [...prev, slot])}
+                  className={`py-1.5 px-2 rounded-lg text-xs font-bold border transition cursor-pointer ${checked ? 'bg-amber-500 text-white border-amber-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-amber-300'}`}
+                >
+                  {slot}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <Label name="Motif du blocage"><input name="reason" defaultValue="Indisponible / Pause" maxLength={120} required className={field}/></Label>
+        <Notice>{notice}</Notice>
+        <button className={primary} disabled={busy || !blockDates.length || !blockTimes.length}>
+          {busy ? 'Blocage en cours...' : `Bloquer ${blockTimes.length * blockDates.length} créneau(x)`}
+        </button>
+      </form>
+    </Modal>}
     {dialog==='pay'&&settling&&<Modal title="Terminer et encaisser" onClose={close}><form className="grid gap-3" onSubmit={async e=>{const f=formValues(e);if(await updateAppointment(settling,{status:3,payment:String(f.get('payment')),amount:Number(f.get('amount'))})){close();setNotice('Consultation terminée et encaissée.')}}}><Label name="Moyen de paiement"><select name="payment" className={field}>{payments.map(p=><option key={p}>{p}</option>)}</select></Label><Label name="Montant (MAD)"><input name="amount" type="number" min="0" max="100000" step="0.01" defaultValue={settling.amount} required className={field}/></Label><Notice>{notice}</Notice><button className={primary} disabled={busy}>Encaisser</button></form></Modal>}
     {dialog==='patient'&&<Modal title={editing?.name??'Nouveau patient'} onClose={close}><PatientForm editing={editing} c={c} demo={demo} canManage={canManage} busy={busy} save={savePatient} remove={deletePatient} notice={notice} reportError={errorMessage}/></Modal>}
   </div>
