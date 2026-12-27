@@ -94,8 +94,7 @@ export function Public({ slug, navigate }: Props) {
       const dayConfig = (cabinet as any).weekly_hours?.[String(dayOfWeek)];
       const openDays: number[] = Array.isArray((cabinet as any).days) && (cabinet as any).days.length
         ? (cabinet as any).days
-        :;
-
+        : [1, 2, 3, 4, 5];
       const isDayOpen = dayConfig ? Boolean(dayConfig.open) : openDays.includes(dayOfWeek);
       if (!isDayOpen) {
         if (active) {
