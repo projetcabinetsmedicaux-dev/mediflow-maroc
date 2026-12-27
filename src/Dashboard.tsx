@@ -56,7 +56,7 @@ function Workspace({demo,cabinetId,role}:{demo:boolean;cabinetId:string;role?:st
     ])
     if(c.error){setNotice('Impossible de charger le cabinet. Vérifiez votre connexion et les migrations.');return}
     const cabinet=c.data&&toPublicCabinet(c.data,c.data.slug)
-    if (cabinet && c.data) { (cabinet as any).consultation_duration = Number(c.data.consultation_duration ?? 30); (cabinet as any).control_duration = Number(c.data.control_duration ?? 15); }
+    if (cabinet && c.data) { (cabinet as any).consultation_duration = Number(c.data.consultation_duration ?? 30); (cabinet as any).control_duration = Number(c.data.control_duration ?? 15); (cabinet as any).weekly_hours = c.data.weekly_hours ?? null; }
     if(!cabinet){setNotice('Le cabinet est inaccessible, suspendu ou expiré.');setRemote({cabinet:null,patients:[],appointments:[],audit:[]});return}
     setDataError(p.error||a.error||l.error?'Certains dossiers ou rendez-vous n’ont pas pu être chargés.':'')
     const statusToNum: Record<string, number> = { confirmed: 0, waiting: 1, in_consultation: 2, completed: 3, no_show: 4, cancelled: 4 };
@@ -260,17 +260,46 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
     };
     reader.readAsDataURL(file);
   }
-  async function saveCabinet(e:FormEvent<HTMLFormElement>){
+    async function saveCabinet(e:FormEvent<HTMLFormElement>){
     const f=formValues(e);if(!c||busy)return
-    const starts=String(f.get('starts')??''),ends=String(f.get('ends')??'')
-    const value={name:String(f.get('name')),slug:String(f.get('slug')),specialty:String(f.get('specialty')),city:String(f.get('city')),address:String(f.get('address')),languages:String(f.get('languages')),photo: photoData || c.photo || '',primary_color:String(f.get('color')),starts:starts||null,ends:ends||null,fee:Number(f.get('fee')),show_fee: f.get('show_fee') === 'on',
-control_is_free: f.get('control_is_free') === 'on',
-control_fee: Number(f.get('control_fee') || 0),
-consultation_duration: Number(f.get('slot_duration') || 30),
-control_duration: Number(f.get('slot_duration') || 30),
-header_notes: String(f.get('header_notes') ?? ''),
-days:f.getAll('days').map(Number)}
-    if(!value.days.length||((starts||ends)&&(starts>=ends||![starts,ends].every(t=>/^\d\d:(00|30)$/.test(t))))){errorMessage('Indiquez au moins un jour. Renseignez les deux horaires à la demi-heure ou laissez-les vides.');return}
+    const weekly_hours: Record<string, { open: boolean; starts: string; ends: string }> = {};
+    const openDays: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      const isOpen = f.get(`day_open_${i}`) === 'on';
+      const s = String(f.get(`day_starts_${i}`) || '09:00');
+      const endVal = String(f.get(`day_ends_${i}`) || '18:00');
+      if (isOpen && s >= endVal) {
+        errorMessage(`Vérifiez les horaires du ${dayNames[i]} : l'ouverture doit être avant la fermeture.`);
+        return;
+      }
+      weekly_hours[String(i)] = { open: isOpen, starts: s, ends: endVal };
+      if (isOpen) openDays.push(i);
+    }
+    if (!openDays.length) {
+      errorMessage('Activez au moins un jour d’ouverture.');
+      return;
+    }
+    const value={
+      name:String(f.get('name')),
+      slug:String(f.get('slug')),
+      specialty:String(f.get('specialty')),
+      city:String(f.get('city')),
+      address:String(f.get('address')),
+      languages:String(f.get('languages')),
+      photo:photoData || c.photo || '',
+      primary_color:String(f.get('color')),
+      starts: weekly_hours['1']?.starts || '09:00',
+      ends: weekly_hours['1']?.ends || '18:00',
+      fee:Number(f.get('fee')),
+      show_fee: f.get('show_fee') === 'on',
+      control_is_free: f.get('control_is_free') === 'on',
+      control_fee: Number(f.get('control_fee') || 0),
+      consultation_duration: Number(f.get('slot_duration') || 30),
+      control_duration: Number(f.get('slot_duration') || 30),
+      header_notes: String(f.get('header_notes') ?? ''),
+      days: openDays,
+      weekly_hours,
+    }
     setBusy(true)
     if(demo){d.setCabinet({...c,...value});const next=new URLSearchParams(query);next.delete('specialite');setQuery(next)}
     else {const {error}=await db.from('cabinets').update(value).eq('id',c.id).select('id').single();if(error){errorMessage(`Modification refusée : ${error.message}`);setBusy(false);return}await load()}
@@ -328,8 +357,30 @@ days:f.getAll('days').map(Number)}
   </div>
 </Label>
 <Label name="Couleur principale"><input name="color" type="color" defaultValue={c.primary_color} className={`${field} p-1`}/></Label>
-      <Label name="Début des consultations"><input name="starts" type="time" step={1800} defaultValue={c.starts?.slice(0,5)} className={field}/></Label><Label name="Fin des consultations"><input name="ends" type="time" step={1800} defaultValue={c.ends?.slice(0,5)} className={field}/></Label>
-      <p className="text-sm text-muted sm:col-span-2">Laissez les deux horaires vides pour proposer les créneaux par défaut de 09 h à 18 h.</p>
+      <div className="sm:col-span-2 space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+        <div className="text-sm font-extrabold text-slate-900">Horaires d'ouverture et de fermeture par jour</div>
+        <div className="divide-y divide-slate-200/70">
+          {[1, 2, 3, 4, 5, 6, 0].map((dayIdx) => {
+            const wh = (c as any).weekly_hours?.[String(dayIdx)];
+            const isOpen = wh ? wh.open : (c.days ?? [1, 2, 3, 4, 5]).includes(dayIdx);
+            const defStart = wh?.starts || c.starts?.slice(0, 5) || '09:00';
+            const defEnd = wh?.ends || c.ends?.slice(0, 5) || '18:00';
+            return (
+              <div key={dayIdx} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <label className="inline-flex items-center gap-2.5 min-w-[130px] text-sm font-bold cursor-pointer">
+                  <input type="checkbox" name={`day_open_${dayIdx}`} defaultChecked={isOpen} />
+                  <span>{dayNames[dayIdx]}</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <input type="time" name={`day_starts_${dayIdx}`} defaultValue={defStart} className={`${field} w-auto py-1.5 text-xs`} />
+                  <span className="text-xs font-semibold text-slate-500">à</span>
+                  <input type="time" name={`day_ends_${dayIdx}`} defaultValue={defEnd} className={`${field} w-auto py-1.5 text-xs`} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
       <Label name="Tarif de consultation (MAD)"><input name="fee" type="number" min="0" max="100000" step="0.01" defaultValue={c.fee} required className={field}/></Label><Label name="Tarif du contrôle (MAD) — si payant"><input name="control_fee" type="number" min="0" max="100000" step="0.01" defaultValue={c.control_fee ?? 100} className={field}/></Label>
 <Label name="Durée d'un créneau (Consultation & Contrôle)">
 <select key={(c as any).consultation_duration ?? 30} name="slot_duration" defaultValue={(c as any).consultation_duration ?? 30} className={field}>
