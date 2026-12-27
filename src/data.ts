@@ -90,6 +90,7 @@ export function normalizeCabinet(row: any): Cabinet {
     control_fee: Number(row.control_fee ?? 100),
     consultation_duration: Number(row.consultation_duration ?? 30),
     control_duration: Number(row.control_duration ?? 15),
+    weekly_hours: row.weekly_hours ?? null,
     phone: row.phone ?? "+212 6 00 00 00 00",
     primary_color: row.primary_color ?? "#0284C7",
   };
