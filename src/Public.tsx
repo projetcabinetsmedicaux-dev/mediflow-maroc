@@ -91,11 +91,13 @@ export function Public({ slug, navigate }: Props) {
       setSelectedTime("");
 
       const dayOfWeek = new Date(`${date}T12:00:00`).getDay();
+      const dayConfig = (cabinet as any).weekly_hours?.[String(dayOfWeek)];
       const openDays: number[] = Array.isArray((cabinet as any).days) && (cabinet as any).days.length
         ? (cabinet as any).days
-        : [1, 2, 3, 4, 5];
+        :;
 
-      if (!openDays.includes(dayOfWeek)) {
+      const isDayOpen = dayConfig ? Boolean(dayConfig.open) : openDays.includes(dayOfWeek);
+      if (!isDayOpen) {
         if (active) {
           setSlots([]);
           setLoadingSlots(false);
@@ -103,18 +105,12 @@ export function Public({ slug, navigate }: Props) {
         return;
       }
 
-      const toMinutes = (hhmm: string) => {
-        const [h, m] = hhmm.split(":").map(Number);
-        return (h || 0) * 60 + (m || 0);
-      };
-      const toHHMM = (totalMin: number) => {
-        const h = String(Math.floor(totalMin / 60)).padStart(2, "0");
-        const m = String(totalMin % 60).padStart(2, "0");
-        return `${h}:${m}`;
-      };
-
-      const startStr = (cabinet as any).starts ? String((cabinet as any).starts).slice(0, 5) : "09:00";
-      const endStr = (cabinet as any).ends ? String((cabinet as any).ends).slice(0, 5) : "18:00";
+      const startStr = dayConfig?.starts
+        ? String(dayConfig.starts).slice(0, 5)
+        : (cabinet as any).starts ? String((cabinet as any).starts).slice(0, 5) : "09:00";
+      const endStr = dayConfig?.ends
+        ? String(dayConfig.ends).slice(0, 5)
+        : (cabinet as any).ends ? String((cabinet as any).ends).slice(0, 5) : "18:00";
       const startMin = toMinutes(startStr);
       const endMin = toMinutes(endStr);
 
