@@ -83,24 +83,19 @@ export function Public({ slug, navigate }: Props) {
   }, [slug]);
 
   useEffect(() => {
-    if (!cabinet || !date) return;
+    if (!slug || !date) return;
     let active = true;
-
     async function loadSlots() {
       setLoadingSlots(true);
       setSelectedTime("");
-      try {
-        ...
-      } catch {
-        if (active) setSlots([]);
-      } finally {
-        if (active) setLoadingSlots(false);
-      }
+      const { data, error } = await supabase.rpc("public_slots", { p_slug: slug, p_date: date });
+      if (!active) return;
+      setSlots(!error && Array.isArray(data) ? data : []);
+      setLoadingSlots(false);
     }
-
     loadSlots();
     return () => { active = false; };
-  }, [cabinet, date, reason]);
+  }, [slug, date]);
 
   async function handleBook(e: React.FormEvent) {
     e.preventDefault();
