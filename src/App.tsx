@@ -106,18 +106,18 @@ function SignInPage() {
     setMode('login')
   }
 
-  return (
+   return (
     <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-slate-900">
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-cover bg-center scale-105 blur-[3px] opacity-45"
+        className="absolute inset-0 bg-cover bg-center scale-105 blur-[4px] opacity-65"
         style={{
           backgroundImage: `url("https://unsplash.com")`,
         }}
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-br from-sky-950/60 via-slate-900/45 to-teal-950/60"
+        className="absolute inset-0 bg-gradient-to-br from-sky-950/45 via-slate-900/35 to-teal-950/45"
       />
       <div className="relative z-10 bg-white/95 backdrop-blur-md rounded-2xl border border-white/60 max-w-md w-full p-7 shadow-2xl space-y-5">
         <div className="flex items-center justify-between">
