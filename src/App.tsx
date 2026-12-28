@@ -30,13 +30,31 @@ function SignInPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [mode, setMode] = useState<'login' | 'forgot' | 'reset'>('login')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
+
+  useEffect(() => {
+    if (window.location.hash.includes('type=recovery')) {
+      setMode('reset')
+    }
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setMode('reset')
+      }
+    })
+    return () => {
+      sub.subscription.unsubscribe()
+    }
+  }, [])
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError('')
+    setInfo('')
     const { data, error: err } = await supabase.auth.signInWithPassword({ email, password })
     if (err || !data.user) {
       setLoading(false)
@@ -52,6 +70,42 @@ function SignInPage() {
     }
   }
 
+  async function handleSendReset(e: FormEvent) {
+    e.preventDefault()
+    if (!email.trim()) return
+    setLoading(true)
+    setError('')
+    setInfo('')
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/connexion`,
+    })
+    setLoading(false)
+    if (err) {
+      setError(err.message)
+      return
+    }
+    setInfo('Un lien de réinitialisation vient d’être envoyé à votre adresse email (vérifiez vos spams si besoin).')
+  }
+
+  async function handleUpdatePassword(e: FormEvent) {
+    e.preventDefault()
+    if (newPassword.trim().length < 6) {
+      setError('Le nouveau mot de passe doit contenir au moins 6 caractères.')
+      return
+    }
+    setLoading(true)
+    setError('')
+    const { error: err } = await supabase.auth.updateUser({ password: newPassword.trim() })
+    setLoading(false)
+    if (err) {
+      setError(err.message)
+      return
+    }
+    setInfo('Mot de passe mis à jour avec succès ! Vous pouvez maintenant vous connecter.')
+    setNewPassword('')
+    setMode('login')
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-sm space-y-5">
@@ -59,29 +113,89 @@ function SignInPage() {
           <Brand />
           <Link to="/" className="text-xs font-medium text-slate-500 hover:text-slate-900">Accueil</Link>
         </div>
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Connexion Espace Praticien</h1>
-          <p className="text-xs text-slate-500 mt-1">Accédez à votre agenda, salle d'attente et dossiers patients.</p>
-        </div>
-        <form onSubmit={handleLogin} className="space-y-3.5">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Adresse email</label>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="medecin@cabinet.ma" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Mot de passe</label>
-            <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
-          </div>
-          {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>}
-          <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm disabled:opacity-50 cursor-pointer">
-            {loading ? 'Connexion en cours...' : 'Se connecter'}
-          </button>
-        </form>
+
+        {mode === 'login' && (
+          <>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">Connexion Espace Praticien</h1>
+              <p className="text-xs text-slate-500 mt-1">Accédez à votre agenda, salle d'attente et dossiers patients.</p>
+            </div>
+            <form onSubmit={handleLogin} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Adresse email</label>
+                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="medecin@cabinet.ma" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">Mot de passe</label>
+                  <button
+                    type="button"
+                    onClick={() => { setMode('forgot'); setError(''); setInfo(''); }}
+                    className="text-xs font-semibold text-sky-600 hover:text-sky-700 cursor-pointer"
+                  >
+                    Mot de passe oublié ?
+                  </button>
+                </div>
+                <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>}
+              {info && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">{info}</div>}
+              <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm disabled:opacity-50 cursor-pointer">
+                {loading ? 'Connexion en cours...' : 'Se connecter'}
+              </button>
+            </form>
+          </>
+        )}
+
+        {mode === 'forgot' && (
+          <>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">Mot de passe oublié</h1>
+              <p className="text-xs text-slate-500 mt-1">Saisissez votre adresse email pour recevoir un lien de réinitialisation.</p>
+            </div>
+            <form onSubmit={handleSendReset} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Adresse email</label>
+                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="medecin@cabinet.ma" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>}
+              {info && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">{info}</div>}
+              <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm disabled:opacity-50 cursor-pointer">
+                {loading ? 'Envoi en cours...' : 'Envoyer le lien de réinitialisation'}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMode('login'); setError(''); setInfo(''); }}
+                className="w-full py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                ← Retour à la connexion
+              </button>
+            </form>
+          </>
+        )}
+
+        {mode === 'reset' && (
+          <>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">Nouveau mot de passe</h1>
+              <p className="text-xs text-slate-500 mt-1">Choisissez un nouveau mot de passe sécurisé (minimum 6 caractères).</p>
+            </div>
+            <form onSubmit={handleUpdatePassword} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Nouveau mot de passe</label>
+                <input type="password" required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="••••••••" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>}
+              <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm disabled:opacity-50 cursor-pointer">
+                {loading ? 'Enregistrement...' : 'Enregistrer le nouveau mot de passe'}
+              </button>
+            </form>
+          </>
+        )}
       </div>
     </div>
   )
 }
-
 function PrivacyPage() {
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-6 text-sm text-slate-700">
