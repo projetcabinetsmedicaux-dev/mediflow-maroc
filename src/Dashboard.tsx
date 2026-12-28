@@ -266,7 +266,6 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
     else{const {error}=await db.from('patients').delete().eq('id',editing.id).eq('cabinet_id',cabinetId).select('id').single();if(error){errorMessage('Suppression impossible.');setBusy(false);return}await load()}
     setBusy(false);close();setNotice('Dossier supprimé.')
   }
-  const [secPerms, setSecPerms] = useState<SecPermissions>({ agenda: true, patients: true, cash: true, block: true }); 
   const [photoData, setPhotoData] = useState<string>('');
   useEffect(() => { if (c?.photo) setPhotoData(c.photo); }, [c?.photo]);
 
