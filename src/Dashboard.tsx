@@ -41,6 +41,7 @@ function Workspace({demo,cabinetId,role}:{demo:boolean;cabinetId:string;role?:st
   const [dataError,setDataError]=useState('')
   const [notice,setNotice]=useState(''),[date,setDate]=useState(day()),[mode,setMode]=useState('Jour'),[filter,setFilter]=useState(''),[search,setSearch]=useState(''),[cashDate,setCashDate]=useState(day()),[dialog,setDialog]=useState(''),[editing,setEditing]=useState<Patient|null>(null),[settling,setSettling]=useState<Appointment|null>(null),[busy,setBusy]=useState(false),[arabic,setArabic]=useState(false),[today,setToday]=useState(day())
   const [secPerms, setSecPerms] = useState<SecPermissions>({ agenda: true, patients: true, cash: true, block: true });
+  const [secName, setSecName] = useState<string>('');
   useEffect(()=>{const t=window.setInterval(()=>setToday(day()),30000);return()=>clearInterval(t)},[])
   const specParam=query.get('specialite')
   const c=demo?{...d.cabinet,specialty:specParam!==null?specialties[Number(specParam)]??d.cabinet.specialty:d.cabinet.specialty}:remote.cabinet
@@ -59,11 +60,11 @@ function Workspace({demo,cabinetId,role}:{demo:boolean;cabinetId:string;role?:st
     if(c.error){setNotice('Impossible de charger le cabinet. Vérifiez votre connexion et les migrations.');return}
     const cabinet=c.data&&toPublicCabinet(c.data,c.data.slug)
     if (cabinet && c.data) { (cabinet as any).consultation_duration = Number(c.data.consultation_duration ?? 30); (cabinet as any).control_duration = Number(c.data.control_duration ?? 15); (cabinet as any).weekly_hours = c.data.weekly_hours ?? null; }
-        if (role === 'secretary') {
+    if (role === 'secretary') {
       const { data: uData } = await db.auth.getUser();
       const uid = uData?.user?.id;
       if (uid) {
-        const { data: prof } = await db.from('profiles').select('permissions').eq('id', uid).maybeSingle();
+        const { data: prof } = await db.from('profiles').select('permissions, full_name').eq('id', uid).maybeSingle();
         if (prof?.permissions) {
           setSecPerms({
             agenda: Boolean(prof.permissions.agenda),
@@ -72,19 +73,11 @@ function Workspace({demo,cabinetId,role}:{demo:boolean;cabinetId:string;role?:st
             block: Boolean(prof.permissions.block),
           });
         }
+        if (prof?.full_name) {
+          setSecName(prof.full_name);
+        }
       }
     }
-    if (role === 'secretary') {
-  const { data: prof } = await db.from('profiles').select('permissions').eq('id', auth.user?.id ?? '').maybeSingle();
-  if (prof?.permissions) {
-    setSecPerms({
-      agenda: Boolean(prof.permissions.agenda),
-      patients: Boolean(prof.permissions.patients),
-      cash: Boolean(prof.permissions.cash),
-      block: Boolean(prof.permissions.block),
-    });
-  }
-}
     if(!cabinet){setNotice('Le cabinet est inaccessible, suspendu ou expiré.');setRemote({cabinet:null,patients:[],appointments:[],audit:[]});return}
     setDataError(p.error||a.error||l.error?'Certains dossiers ou rendez-vous n’ont pas pu être chargés.':'')
     const statusToNum: Record<string, number> = { confirmed: 0, waiting: 1, in_consultation: 2, completed: 3, no_show: 4, cancelled: 4 };
@@ -353,7 +346,7 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
   if(!c)return <main className="space-y-4 p-6"><Brand/><Notice>{notice||'Chargement de votre cabinet…'}</Notice><button className={secondary} onClick={()=>void auth.logout()}>Déconnexion</button></main>
   const canManage=demo||role==='doctor', publicPath=`/c/${c.slug}${demo?'?demo=1':''}`
   const metrics=[['Attendus',allToday.filter(a=>a.status===0).length,CalendarDays,'bg-blue-100 text-blue-800'],['En salle',allToday.filter(a=>a.status===1).length,UsersRound,'bg-amber-100 text-amber-900'],['Consultés',allToday.filter(a=>a.status===3).length,CircleCheck,'bg-emerald-100 text-emerald-900'],['Recette du jour',money(total(allToday)),Wallet,'bg-violet-100 text-violet-900']] as const
-  const titles:Record<string,string>={today:`Bonjour, ${c.name.replace(/^Dr[.]?\s*/,'Dr. ')}`,agenda:'Agenda du cabinet',patients:'Dossiers patients',cash:'Caisse et facturation',settings:'Mon cabinet',audit:'Journal d’audit'}
+  const titles:Record<string,string>={today: role === 'secretary' && secName ? `Bonjour, ${secName}` : `Bonjour, ${c.name.replace(/^Dr[.]?\s*/,'Dr. ')}`,`Bonjour, ${c.name.replace(/^Dr[.]?\s*/,'Dr. ')}`,agenda:'Agenda du cabinet',patients:'Dossiers patients',cash:'Caisse et facturation',settings:'Mon cabinet',audit:'Journal d’audit'}
   const showRows=(list:Appointment[],showDate=false)=><div className={`${card} divide-y divide-line`}>
     {!list.length&&<p className="p-5 text-sm text-muted">Aucun rendez-vous pour cette sélection.</p>}
     {list.map(a=>{const p=lookup(a.patient_id);return <article key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4"><div className="w-20 shrink-0 text-sm font-extrabold">{a.time.slice(0,5)}{showDate&&<span className="block text-xs font-semibold text-muted">{a.date.slice(8)}/{a.date.slice(5,7)}</span>}</div><div className="min-w-[135px] grow"><div className="font-bold">{a.blocked?'Créneau bloqué':p?.name??'Patient non associé'}</div><div className="mt-1 text-sm text-muted">{a.reason}{!a.blocked&&` · Ticket ${a.ticket}`}</div></div>{a.blocked?<button className={secondary} onClick={()=>void removeBlock(a)}>Débloquer</button>:<><Status value={a.status}/>{a.status<3&&(canManage||secPerms.cash||a.status<2)&&<button disabled={busy} className={secondary} onClick={()=>{if(a.status===2){setSettling(a);setDialog('pay')}else void updateAppointment(a,{status:a.status+1})}}>{['Marquer arrivé','Démarrer','Terminer & encaisser'][a.status]}</button>}{a.status<2&&<button disabled={busy} className={secondary} onClick={()=>void updateAppointment(a,{status:4})}>Absent</button>}{a.status===4&&<button disabled={busy} className={secondary} onClick={()=>void updateAppointment(a,{status:0})}>Rétablir</button>}{p?.phone&&<a aria-label={`Rappel WhatsApp pour ${p.name}`} title="Rappel WhatsApp" className={`${secondary} px-3 text-emerald-800`} href={whatsapp(p.phone,arabic?`تذكير بموعدكم يوم ${a.date} الساعة ${a.time.slice(0,5)}.`:`Bonjour, rappel de votre rendez-vous le ${a.date} à ${a.time.slice(0,5)}.`)} target="_blank" rel="noreferrer"><MessageCircle size={17}/></a>}</>}</article>})}
@@ -362,6 +355,9 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
     <header className="border-b border-line bg-white"><div className="mx-auto flex max-w-[1450px] flex-wrap items-center justify-between gap-2 px-5 py-3"><Brand/><div className="flex flex-wrap items-center gap-2"><Link className={secondary} to={publicPath}>Page patient <ExternalLink size={15}/></Link>{demo?<Link className={secondary} to="/"><LogOut size={17}/> Quitter la démo</Link>:<button className={secondary} onClick={()=>void auth.logout()}><LogOut size={17}/> Déconnexion</button>}</div></div></header>
     <div className="mx-auto grid max-w-[1450px] gap-5 px-5 py-6 lg:grid-cols-[220px_minmax(0,1fr)]"><aside className={`${card} h-fit p-3`}><div className="mb-3 flex items-center gap-2 px-1 py-2"><Avatar name={c.name} photo={c.photo}/><div className="min-w-0"><div className="break-words text-sm font-extrabold">{c.name}</div><div className="text-xs font-bold text-muted">{c.specialty}</div></div></div><nav className="flex flex-wrap gap-1 lg:grid" aria-label="Navigation du cabinet">{sections.filter(([key])=>canManage || (!['audit','settings'].includes(key) && (key==='today' || (key==='agenda'&&secPerms.agenda) || (key==='patients'&&secPerms.patients) || (key==='cash'&&secPerms.cash)))).map(([key,name,Icon])=><button key={key} aria-current={section===key?'page':undefined} className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-sm font-bold ${section===key?'bg-blue-100 text-blue-900':'text-muted hover:bg-slate-100'}`} onClick={()=>go(key)}><Icon size={17}/>{name}</button>)}</nav></aside>
     <main className="min-w-0 space-y-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-bold capitalize text-muted">{labelDate(today)}</p><h1 className="mt-1 text-[clamp(1.7rem,4vw,2.45rem)] leading-tight font-extrabold tracking-tight">{titles[section]??'Cabinet'}</h1></div>{(section==='today'||section==='agenda')&&<button className={primary} onClick={()=>{setNotice('');setDialog('new')}}><Plus size={18}/> RDV téléphonique / sans RDV</button>}</div>
+    {role === 'secretary' && section === 'today' && (
+  <p className="mt-1 text-sm font-bold text-sky-700">{c.name}</p>
+)}
     {demo&&<Notice>Mode démo · Données fictives, conservées uniquement pendant cette session de navigation.</Notice>}
     {section!=='settings'&&<Notice>{dataError}</Notice>}
     {!dialog&&<Notice>{notice}</Notice>}
