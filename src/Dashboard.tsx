@@ -301,9 +301,9 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
       return;
     }
     const value={
-      name:String(f.get('name')),
-      slug:String(f.get('slug')),
-      specialty:String(f.get('specialty')),
+      name: c.name,
+      slug: c.slug,
+      specialty: c.specialty,
       city:String(f.get('city')),
       address:String(f.get('address')),
       languages:String(f.get('languages')),
@@ -370,8 +370,7 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
       <button className={primary} disabled={busy}>Enregistrer le téléphone</button>
       <p className="text-sm text-muted sm:col-span-2">Ce numéro professionnel est visible dans l’annuaire et sur la page de rendez-vous.</p>
     </form><form onSubmit={saveCabinet} className={`${card} grid gap-4 p-5 sm:grid-cols-2`}>
-      <Label name="Nom du cabinet"><input name="name" defaultValue={c.name} required maxLength={120} className={field}/></Label><Label name="Identifiant URL"><input name="slug" defaultValue={c.slug} required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={80} className={field}/></Label><Label name="Spécialité"><select name="specialty" defaultValue={c.specialty} className={field}>{MEDICAL_SPECIALTIES.map(s=><option key={s}>{s}</option>)}
-</select></Label><Label name="Ville"><select name="city" defaultValue={c.city} className={field}>{MOROCCAN_CITIES.map(v=><option key={v}>{v}</option>)}</select></Label>
+      <Label name="Nom du cabinet (géré par l'administrateur)"><input value={c.name} disabled className={`${field} bg-slate-100 text-slate-500 cursor-not-allowed`}/><Label name="Identifiant URL (géré par l'administrateur)"><input value={c.slug} disabled className={`${field} bg-slate-100 text-slate-500 cursor-not-allowed`}/></Label>      <Label name="Spécialité (gérée par l'administrateur)"><input value={c.specialty} disabled className={`${field} bg-slate-100 text-slate-500 cursor-not-allowed`}/></Label><Label name="Ville"><select name="city" defaultValue={c.city} className={field}>{MOROCCAN_CITIES.map(v=><option key={v}>{v}</option>)}</select></Label>
 <Label name="Adresse exacte"><input name="address" defaultValue={c.address} required className={field}/></Label><Label name="Langues"><input name="languages" defaultValue={c.languages} required className={field}/></Label><Label name="Photo du médecin ou Logo du cabinet">
   <div className="flex items-center gap-3">
     {(photoData || c.photo) && (
