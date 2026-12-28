@@ -107,19 +107,41 @@ function SignInPage() {
   }
 
    return (
-    <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-slate-900">
-      <div
+    <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-gradient-to-br from-sky-900 via-cyan-900 to-teal-900">
+      <svg
         aria-hidden="true"
-        className="absolute inset-0 bg-cover bg-center scale-105 blur-[4px] opacity-65"
-        style={{
-          backgroundImage: `url("https://unsplash.com")`,
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-br from-sky-950/45 via-slate-900/35 to-teal-950/45"
-      />
-      <div className="relative z-10 bg-white/95 backdrop-blur-md rounded-2xl border border-white/60 max-w-md w-full p-7 shadow-2xl space-y-5">
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        className="absolute inset-0 h-full w-full scale-105 blur-[6px] opacity-85"
+      >
+        <defs>
+          <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#e0f2fe" />
+            <stop offset="50%" stopColor="#f0fdfa" />
+            <stop offset="100%" stopColor="#bae6fd" />
+          </linearGradient>
+          <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#0284c7" stopOpacity="0.15" />
+          </linearGradient>
+        </defs>
+        <rect width="1440" height="900" fill="url(#wall)" />
+        <rect x="80" y="90" width="460" height="520" rx="24" fill="url(#glass)" stroke="#ffffff" strokeWidth="6" />
+        <line x1="310" y1="90" x2="310" y2="610" stroke="#ffffff" strokeWidth="6" />
+        <line x1="80" y1="350" x2="540" y2="350" stroke="#ffffff" strokeWidth="6" />
+        <rect x="0" y="650" width="1440" height="250" fill="#cbd5e1" opacity="0.55" />
+        <rect x="640" y="470" width="560" height="190" rx="22" fill="#ffffff" />
+        <rect x="680" y="430" width="480" height="55" rx="16" fill="#0284c7" opacity="0.85" />
+        <rect x="130" y="510" width="380" height="160" rx="18" fill="#ffffff" />
+        <rect x="160" y="445" width="110" height="75" rx="8" fill="#0f172a" />
+        <rect x="168" y="453" width="94" height="55" rx="4" fill="#38bdf8" />
+        <circle cx="1160" cy="210" r="85" fill="#0ea5e9" opacity="0.2" />
+        <rect x="1142" y="165" width="36" height="90" rx="8" fill="#0284c7" opacity="0.55" />
+        <rect x="1115" y="192" width="90" height="36" rx="8" fill="#0284c7" opacity="0.55" />
+        <path d="M580 260 H720 L745 210 L775 315 L805 190 L835 285 L860 260 H1020" fill="none" stroke="#0d9488" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" opacity="0.45" />
+      </svg>
+      <div aria-hidden="true" className="absolute inset-0 bg-sky-950/20" />
+      <div className="relative z-10 bg-white/95 backdrop-blur-md rounded-2xl border border-white/80 max-w-md w-full p-7 shadow-2xl space-y-5">
         <div className="flex items-center justify-between">
           <Brand />
           <Link to="/" className="text-xs font-medium text-slate-500 hover:text-slate-900">Accueil</Link>
