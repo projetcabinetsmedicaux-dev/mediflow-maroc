@@ -89,63 +89,71 @@ export function Public({ slug, navigate }: Props) {
     async function loadSlots() {
       setLoadingSlots(true);
       setSelectedTime("");
+      try {
+        const dayOfWeek = new Date(`${date}T12:00:00`).getDay();
+        const dayConfig = (cabinet as any).weekly_hours?.[String(dayOfWeek)];
+        const openDays: number[] =
+          Array.isArray((cabinet as any).days) && (cabinet as any).days.length
+            ? (cabinet as any).days
+            :;
 
-      const dayOfWeek = new Date(`${date}T12:00:00`).getDay();
-      const dayConfig = (cabinet as any).weekly_hours?.[String(dayOfWeek)];
-      const openDays: number[] = Array.isArray((cabinet as any).days) && (cabinet as any).days.length
-        ? (cabinet as any).days
-        : [1, 2, 3, 4, 5];
-      const isDayOpen = dayConfig ? Boolean(dayConfig.open) : openDays.includes(dayOfWeek);
-      if (!isDayOpen) {
-        if (active) {
-          setSlots([]);
-          setLoadingSlots(false);
+        const isDayOpen = dayConfig ? Boolean(dayConfig.open) : openDays.includes(dayOfWeek);
+        if (!isDayOpen) {
+          if (active) setSlots([]);
+          return;
         }
-        return;
-      }
 
-      const startStr = dayConfig?.starts
-        ? String(dayConfig.starts).slice(0, 5)
-        : (cabinet as any).starts ? String((cabinet as any).starts).slice(0, 5) : "09:00";
-      const endStr = dayConfig?.ends
-        ? String(dayConfig.ends).slice(0, 5)
-        : (cabinet as any).ends ? String((cabinet as any).ends).slice(0, 5) : "18:00";
-      const startMin = toMinutes(startStr);
-      const endMin = toMinutes(endStr);
+        const toMinutes = (hhmm: string) => {
+          const [h, m] = hhmm.split(":").map(Number);
+          return (h || 0) * 60 + (m || 0);
+        };
+        const toHHMM = (totalMin: number) => {
+          const h = String(Math.floor(totalMin / 60)).padStart(2, "0");
+          const m = String(totalMin % 60).padStart(2, "0");
+          return `${h}:${m}`;
+        };
 
-      const consultDur = Number((cabinet as any).consultation_duration || 30);
-      const controlDur = Number((cabinet as any).control_duration || 15);
-      const step = Number((cabinet as any).consultation_duration || 30);
+        const startStr = dayConfig?.starts
+          ? String(dayConfig.starts).slice(0, 5)
+          : (cabinet as any).starts ? String((cabinet as any).starts).slice(0, 5) : "09:00";
+        const endStr = dayConfig?.ends
+          ? String(dayConfig.ends).slice(0, 5)
+          : (cabinet as any).ends ? String((cabinet as any).ends).slice(0, 5) : "18:00";
 
-      const { data: existing } = await supabase
-        .from("appointments")
-        .select("time, reason, status")
-        .eq("cabinet_id", cabinet!.id)
-        .eq("date", date)
-        .not("status", "in", '("cancelled","no_show")');
+        const startMin = toMinutes(startStr);
+        const endMin = toMinutes(endStr);
+        const step = Math.max(5, Number((cabinet as any).consultation_duration || 30));
 
-      if (!active) return;
+        const { data: existing } = await supabase
+          .from("appointments")
+          .select("time, reason, status")
+          .eq("cabinet_id", cabinet!.id)
+          .eq("date", date)
+          .not("status", "in", '("cancelled","no_show")');
 
-      const busyRanges = (existing ?? []).map((a: any) => {
-        const s = toMinutes(String(a.time).slice(0, 5));
-        const dur = step;
-        return { start: s, end: s + dur };
-      });
+        if (!active) return;
 
-      const available: string[] = [];
-      for (let t = startMin; t + step <= endMin; t += step) {
-        const slotEnd = t + step;
-        const overlaps = busyRanges.some((b) => t < b.end && slotEnd > b.start);
-        if (!overlaps) {
-          available.push(toHHMM(t));
+        const busyRanges = (existing ?? []).map((a: any) => {
+          const s = toMinutes(String(a.time).slice(0, 5));
+          return { start: s, end: s + step };
+        });
+
+        const available: string[] = [];
+        for (let t = startMin; t + step <= endMin; t += step) {
+          const slotEnd = t + step;
+          const overlaps = busyRanges.some((b) => t < b.end && slotEnd > b.start);
+          if (!overlaps) {
+            available.push(toHHMM(t));
+          }
         }
-      }
 
-      setSlots(available);
-      setLoadingSlots(false);
+        setSlots(available);
+      } catch {
+        if (active) setSlots([]);
+      } finally {
+        if (active) setLoadingSlots(false);
+      }
     }
-
-    loadSlots();
     return () => { active = false; };
   }, [cabinet, date, reason]);
 
