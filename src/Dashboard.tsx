@@ -421,9 +421,7 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
   </label>
 </div>
       <div className="flex flex-wrap gap-2 sm:col-span-2"><button className={primary} disabled={busy}>Enregistrer les paramètres</button><button type="button" className={secondary} onClick={async()=>{try{const url=await QRCode.toDataURL(new URL(publicPath,location.origin).href,{width:650,margin:4});const a=document.createElement('a');a.href=url;a.download=`qr-${c.slug}.png`;a.click()}catch{errorMessage('Impossible de générer le QR code.')}}}>Télécharger le QR code</button></div>
-    </form><div className="flex flex-wrap gap-2 sm:col-span-2"><button className={primary} disabled={busy}>Enregistrer les paramètres</button><button type="button" className={secondary} onClick={async()=>{try{const url=await QRCode.toDataURL(new URL(publicPath,location.origin).href,{width:650,margin:4});const a=document.createElement('a');a.href=url;a.download=`qr-${c.slug}.png`;a.click()}catch{errorMessage('Impossible de générer le QR code.')}}}>Télécharger le QR code</button></div>
     </form><SecretariesPanel demo={demo} /></>}
-</>}
     {section==='audit'&&canManage&&<div className={`${card} divide-y divide-line`}>{audit.map(l=><div key={l.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm"><strong>{({INSERT:'Création',UPDATE:'Modification',DELETE:'Suppression'} as Record<string,string>)[l.action]??l.action}</strong><span className="break-all">Patient : {l.patient_id}</span><span className="break-all">Auteur : {l.actor_id??'Réservation publique'}</span><time dateTime={l.created_at}>{new Date(l.created_at).toLocaleString('fr-MA',{timeZone:'Africa/Casablanca'})}</time></div>)}{!audit.length&&<p className="p-4 text-sm text-muted">Aucune opération enregistrée.</p>}</div>}
     {!titles[section]||(!canManage&&['audit','settings'].includes(section))?<Notice>Vue indisponible pour votre rôle.</Notice>:null}
     </main></div>
