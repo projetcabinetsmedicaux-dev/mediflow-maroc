@@ -107,8 +107,13 @@ function SignInPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-sm space-y-5">
+    <div
+      className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-gradient-to-br from-sky-50 via-teal-50/40 to-slate-100"
+      style={{
+        backgroundImage: `radial-gradient(circle at 15% 20%, rgba(14, 165, 233, 0.08) 0%, transparent 45%), radial-gradient(circle at 85% 80%, rgba(20, 184, 166, 0.08) 0%, transparent 45%), url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://w3.org d='M27 18h6v9h9v6h-9v9h-6v-9h-9v-6h9v-9z' fill='%230284c7' fill-opacity='0.045'/%3E%3C/svg%3E")`,
+      }}
+    >
+      <div className="relative z-10 bg-white/95 backdrop-blur-sm rounded-2xl border border-sky-100 max-w-md w-full p-7 shadow-lg shadow-sky-900/5 space-y-5">
         <div className="flex items-center justify-between">
           <Brand />
           <Link to="/" className="text-xs font-medium text-slate-500 hover:text-slate-900">Accueil</Link>
