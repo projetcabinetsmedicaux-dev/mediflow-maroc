@@ -182,3 +182,125 @@ export function CheckoutModal({
     </form>
   )
 }
+export function printReceipt(opts: {
+  cabinet: Cabinet
+  appointment: Appointment
+  patientName: string
+}) {
+  const { cabinet, appointment, patientName } = opts
+  const accent = cabinet.primary_color || '#0284c7'
+  const detailsRaw = String((appointment as any).invoice_details || '')
+
+  const rowsHtml = detailsRaw
+    ? detailsRaw
+        .split(' + ')
+        .map((item) => {
+          const match = item.match(/^(.*)\(([^)]+)\)$/)
+          const label = match ? match[1].trim() : item
+          const price = match ? match[2].trim() : ''
+          return `<tr>
+            <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#0f172a;">${label}</td>
+            <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;text-align:right;">${price}</td>
+          </tr>`
+        })
+        .join('')
+    : `<tr>
+        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#0f172a;">${appointment.reason || 'Consultation'}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;text-align:right;">${money(appointment.amount)}</td>
+      </tr>`
+
+  const win = window.open('', '_blank', 'width=800,height=900')
+  if (!win) return false
+
+  win.document.write(`<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Reçu d'honoraires - Ticket ${appointment.ticket}</title>
+  <style>
+    @page { size: A5 portrait; margin: 12mm; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 20px; background: #fff; }
+    .sheet { max-width: 560px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; }
+    .header { background: ${accent}10; border-bottom: 2px solid ${accent}; padding: 18px 22px; display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+    .doc-name { font-size: 18px; font-weight: 800; color: #0f172a; margin: 0; }
+    .doc-sub { font-size: 12px; color: #475569; margin-top: 3px; line-height: 1.45; }
+    .badge { background: ${accent}; color: #fff; font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 999px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+    .body { padding: 20px 22px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; font-size: 12px; }
+    .meta-label { color: #64748b; font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    .meta-val { color: #0f172a; font-weight: 700; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+    th { background: #f1f5f9; color: #475569; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 12px; text-align: left; }
+    th:last-child { text-align: right; }
+    .total-box { display: flex; justify-content: space-between; align-items: center; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 12px 16px; margin-bottom: 22px; }
+    .total-label { font-size: 13px; font-weight: 700; color: #065f46; }
+    .total-amount { font-size: 18px; font-weight: 800; color: #064e3b; }
+    .footer { display: flex; justify-content: space-between; align-items: flex-end; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 11px; color: #64748b; }
+    .stamp { width: 180px; height: 72px; border: 1px dashed #94a3b8; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #94a3b8; }
+    @media print { body { padding: 0; } .sheet { border: none; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <h1 class="doc-name">${cabinet.name}</h1>
+        <div class="doc-sub">
+          ${cabinet.specialty ? `${cabinet.specialty}<br/>` : ''}
+          ${cabinet.address ? `${cabinet.address} — ` : ''}${cabinet.city || ''}<br/>
+          ${cabinet.phone ? `Tél : ${cabinet.phone}` : ''}
+          ${(cabinet as any).header_notes ? `<br/><em>${(cabinet as any).header_notes}</em>` : ''}
+        </div>
+      </div>
+      <div class="badge">Reçu N° ${appointment.ticket}</div>
+    </div>
+
+    <div class="body">
+      <div class="meta">
+        <div>
+          <div class="meta-label">Patient</div>
+          <div class="meta-val">${patientName}</div>
+        </div>
+        <div>
+          <div class="meta-label">Date & Heure</div>
+          <div class="meta-val">${appointment.date} à ${String(appointment.time).slice(0, 5)}</div>
+        </div>
+        <div>
+          <div class="meta-label">Mode de règlement</div>
+          <div class="meta-val">${appointment.payment || 'Espèces'}</div>
+        </div>
+        <div>
+          <div class="meta-label">Statut</div>
+          <div class="meta-val" style="color:#059669;">Payé / Acquitté</div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Désignation de l'acte / prestation</th>
+            <th>Montant</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+
+      <div class="total-box">
+        <div class="total-label">TOTAL RÉGLÉ (${appointment.payment || 'Espèces'})</div>
+        <div class="total-amount">${money(appointment.amount)}</div>
+      </div>
+
+      <div class="footer">
+        <div>Merci de votre confiance.<br/>Document généré par MediFlow Maroc.</div>
+        <div class="stamp">Cachet et signature</div>
+      </div>
+    </div>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`)
+  win.document.close()
+  return true
+}
