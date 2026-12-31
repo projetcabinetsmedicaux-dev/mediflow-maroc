@@ -125,7 +125,7 @@ export function Public({ slug, navigate }: Props) {
     if (!cabinet || ticketNumber === null) return;
     const msg = `Bonjour, je confirme ma réservation chez ${cabinet.name} (${reason}) le ${date} à ${selectedTime}. Ticket n°${ticketNumber}. Patient : ${patientName}.`;
     const cleanPhone = cabinet.phone.replace(/\s+/g, "").replace(/^0/, "212").replace(/^\+/, "");
-    window.open(`https://wa.me{cleanPhone}?text=${encodeURIComponent(msg)}`, "_blank");
+    window.open(`https://wa.me${cleanPhone}?text=${encodeURIComponent(msg)}`, "_blank");
   }
     if (loading) {
     return (
