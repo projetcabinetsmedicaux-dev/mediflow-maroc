@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { MEDICAL_CATALOG } from './medicalCatalog'
-import { field, money, payments, primary, secondary, type Appointment, type Cabinet } from './data'
+import { money, payments, type Appointment, type Cabinet } from './data'
+import { field, primary, secondary } from './ui'
 
 type InvoiceLine = {
   id: string
