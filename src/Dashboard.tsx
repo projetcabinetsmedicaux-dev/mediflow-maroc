@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CalendarDays, CircleCheck, ClipboardList, ExternalLink, LayoutGrid, LogOut, MessageCircle, Plus, Settings2, ShieldCheck, UsersRound, Wallet } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, CircleCheck, ClipboardList, ExternalLink, LayoutGrid, LogOut, MessageCircle, Plus, Settings2, ShieldCheck, UsersRound, Wallet, KeyRound } from 'lucide-react'
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import QRCode from 'qrcode'
@@ -7,6 +7,7 @@ import { MEDICAL_CATALOG, POSOLOGIE_OPTIONS } from './medicalCatalog'
 import { SecretariesPanel, type SecPermissions } from './SecretariesPanel'
 import { CheckoutModal, printReceipt } from './CheckoutModal'
 import { printModernPrescription } from './prescriptionPrint'
+import { ChangePasswordModal } from './ChangePasswordModal'
 import { blankPatient, cabinetTelephone, day, id, insurances, labelDate, money, payments, reasons, shiftDay, specialties, statuses, telephone, validCabinetTelephone, whatsapp, type Appointment, type Audit, type Cabinet, type Patient } from './data'
 import { db } from './db'
 import { useDemo } from './demo'
@@ -31,7 +32,8 @@ export default function Dashboard(){
   if(!demo&&auth.loading) return <main className="p-6"><Notice>Vérification de votre session…</Notice></main>
   if(!demo&&!auth.session) return <Navigate replace to="/connexion"/>
   if(!demo&&auth.profile?.role==='super_admin') return <Navigate replace to="/super-admin"/>
-  if(!demo&&!auth.profile?.cabinet_id) return <main className="space-y-4 p-6"><Brand/><Notice>{auth.error||'Aucun cabinet associé à ce compte.'}</Notice><button className={secondary} onClick={()=>void auth.logout()}>Déconnexion</button></main>
+  if(!demo&&!auth.profile?.cabinet_id) return <main className="space-y-4 p-6"><Brand/><Notice>{auth.error||'Aucun cabinet associé à ce compte.'}</Notice><button type="button" className={secondary} onClick={()=>{setNotice('');setDialog('password')}}><KeyRound size={16}/> Mot de passe</button>
+<button className={secondary} onClick={onSignOut}><LogOut size={16}/> Déconnexion</button><button className={secondary} onClick={()=>void auth.logout()}>Déconnexion</button></main>
   return <Workspace key={demo?'demo':auth.profile?.cabinet_id} demo={demo} cabinetId={auth.profile?.cabinet_id??''} role={auth.profile?.role}/>
 }
 
@@ -526,7 +528,8 @@ setRemote(previous=>({cabinet,patients:p.error?previous.patients:p.data??[],appo
         </button>
       </form>
     </Modal>}
-        {dialog==='pay'&&settling&&<Modal title="Terminer et encaisser" onClose={close}>
+    {dialog==='password'&&<Modal title="Changer mon mot de passe" onClose={close}><ChangePasswordModal demo={demo} onSuccess={()=>{close();setNotice('Votre mot de passe a été modifié avec succès.')}}/></Modal>}    
+    {dialog==='pay'&&settling&&<Modal title="Terminer et encaisser" onClose={close}>
       <CheckoutModal
         settling={settling}
         cabinet={c}
