@@ -205,7 +205,7 @@ export function validCabinetTelephone(raw: string): boolean {
 
 export function whatsapp(phone: string, text: string): string {
   const clean = (phone || "").replace(/\s+/g, "").replace(/^0/, "212").replace(/^\+/, "");
-  return `https://wa.me{clean}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${clean}?text=${encodeURIComponent(text)}`;
 }
 export const statusColors: Record<Status, string> = {
   confirmed: "bg-sky-50 text-sky-700 border-sky-200",
