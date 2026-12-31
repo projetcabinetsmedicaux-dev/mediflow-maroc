@@ -6,14 +6,15 @@ import { MOROCCAN_CITIES, MEDICAL_SPECIALTIES } from './constants'
 import { MEDICAL_CATALOG, POSOLOGIE_OPTIONS } from './medicalCatalog'
 import { SecretariesPanel, type SecPermissions } from './SecretariesPanel'
 import { CheckoutModal, printReceipt } from './CheckoutModal'
-import { printModernPrescription } from './printPrescription'
+import { printModernPrescription } from './prescriptionPrint'
 import { blankPatient, cabinetTelephone, day, id, insurances, labelDate, money, payments, reasons, shiftDay, specialties, statuses, telephone, validCabinetTelephone, whatsapp, type Appointment, type Audit, type Cabinet, type Patient } from './data'
 import { db } from './db'
 import { useDemo } from './demo'
 import { toPublicCabinet } from './publicCabinets'
 import { useAuth } from './session'
 import { Avatar,Brand,Label,Modal,Notice,Status,card,field,formValues,primary,readableColor,secondary } from './ui'
-
+import { Avatar, Brand, field, Modal, Notice, primary, printReport, secondary } from './ui'
+import { printModernPrescription } from './prescriptionPrint'
 const sections = [['today','Aujourd’hui',LayoutGrid],['agenda','Agenda',CalendarDays],['patients','Dossiers patients',UsersRound],['cash','Caisse',Wallet],['settings','Mon cabinet',Settings2],['audit','Journal d’audit',ShieldCheck]] as const
 const dayNames = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam']
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)}
